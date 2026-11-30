@@ -1,6 +1,7 @@
 import React from 'react';
-import { X, Printer, CheckCircle, FileText, Building2 } from 'lucide-react';
+import { CheckCircle, FileText, Building2 } from 'lucide-react';
 import dayjs from 'dayjs';
+import PrintableModalShell from './PrintableModalShell';
 
 const DIGITS_VN = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
 
@@ -53,41 +54,18 @@ const numberToWordsVN = (num) => {
 const PrintReceiptModal = ({ invoice, onClose }) => {
   if (!invoice) return null;
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   const formatCurrency = (val) => Number(val || 0).toLocaleString('vi-VN') + ' đ';
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden print:m-0 print:p-0 print:border-none print:shadow-none animate-in zoom-in-95 duration-200">
-        
-        {/* Modal Toolbar (hidden when printing) */}
-        <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between print:hidden">
-          <div className="flex items-center space-x-2">
-            <FileText className="w-5 h-5 text-blue-400" />
-            <h3 className="font-bold text-sm">Biên Lai Thu Tiền Viện Phí</h3>
-          </div>
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={handlePrint}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center space-x-1.5 shadow-sm"
-            >
-              <Printer className="w-4 h-4" />
-              <span>In Biên Lai</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* ── NỘI DUNG BIÊN LAI IN CHUẨN Y TẾ ── */}
-        <div className="p-8 sm:p-10 space-y-6 text-slate-800 text-xs sm:text-sm font-sans print:p-6" id="printable-receipt">
+    <PrintableModalShell
+      title="Biên Lai Thu Tiền Viện Phí"
+      icon={<FileText className="w-5 h-5 text-blue-400" />}
+      printLabel="In Biên Lai"
+      maxWidthClass="max-w-2xl"
+      onClose={onClose}
+    >
+      {/* ── NỘI DUNG BIÊN LAI IN CHUẨN Y TẾ ── */}
+      <div className="p-6 sm:p-10 space-y-6 text-slate-800 text-xs sm:text-sm font-sans print:p-6" id="printable-receipt">
           
           {/* Header Bệnh viện */}
           <div className="flex justify-between items-start border-b border-slate-200 pb-4">
@@ -251,9 +229,7 @@ const PrintReceiptModal = ({ invoice, onClose }) => {
           </div>
 
         </div>
-
-      </div>
-    </div>
+    </PrintableModalShell>
   );
 };
 

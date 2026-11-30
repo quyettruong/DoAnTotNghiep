@@ -37,13 +37,11 @@ class _DigitalTicketScreenState extends State<DigitalTicketScreen> {
     try {
       final tickets = await HospitalService.getMyQueueTickets();
       if (!mounted) return;
-      if (tickets.isNotEmpty) {
-        // Find active ticket (WAITING, CALLED, IN_EXAM) or latest
-        final active = tickets.firstWhere(
-          (t) => ['WAITING', 'CALLED', 'IN_EXAM'].contains(t.status),
-          orElse: () => tickets.first,
-        );
-        setState(() => _ticket = active);
+      final activeList = tickets
+          .where((t) => ['WAITING', 'CALLED', 'IN_EXAM'].contains(t.status))
+          .toList();
+      if (activeList.isNotEmpty) {
+        setState(() => _ticket = activeList.first);
       } else {
         setState(() => _ticket = null);
       }

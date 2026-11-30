@@ -393,16 +393,7 @@ const PatientPortalLayout = () => {
         <Outlet />
       </main>
 
-      {/* ── 5. Nút Gọi Hotline Nổi Tròn Màu Cam (Floating Call Button) ── */}
-      <a
-        href="tel:19001234"
-        title="Gọi tổng đài tư vấn y tế"
-        className="print:hidden fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 text-white shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all group ring-4 ring-orange-400/30"
-      >
-        <Phone className="w-6 h-6 animate-pulse group-hover:rotate-12 transition-transform" />
-      </a>
-
-      {/* ── 6. Footer Đầy Đủ Chuẩn Bệnh Viện Đa Khoa (Medpro / Vinmec style) ── */}
+      {/* ── 5. Footer Đầy Đủ Chuẩn Bệnh Viện Đa Khoa (Medpro / Vinmec style) ── */}
       <footer className="print:hidden bg-slate-900 text-white mt-16 pt-16 pb-12 border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 text-xs">
           

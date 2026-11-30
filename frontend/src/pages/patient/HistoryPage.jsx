@@ -445,7 +445,7 @@ const HistoryPage = () => {
                   <FlaskConical className="w-12 h-12 text-slate-300 mx-auto mb-3" />
                   <h3 className="font-black text-slate-800 text-base">Chưa có kết quả cận lâm sàng nào</h3>
                   <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                    Các chỉ định xét nghiệm máu, nước tiểu, chẩn đoán hình ảnh (X-quang, Siêu âm...) của bạn sẽ xuất hiện tại đây ngay khi có kết quả.
+                    Các chỉ định xét nghiệm máu, nước tiểu và sinh hóa của bạn sẽ xuất hiện tại đây ngay khi có kết quả.
                   </p>
                 </div>
               )}

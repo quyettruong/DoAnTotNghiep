@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -120,6 +121,7 @@ public class AppointmentService {
                 return List.of();
             }
             return appointmentRepository.findByPatientOrderByAppointmentDateDesc(patient).stream()
+                    .sorted(Comparator.comparing(Appointment::getId).reversed())
                     .map(this::mapToResponse)
                     .collect(Collectors.toList());
         } else {
@@ -164,6 +166,9 @@ public class AppointmentService {
         }
         if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
             throw new BadRequestException("Không thể hủy lịch hẹn đã hoàn tất khám bệnh");
+        }
+        if (appointment.getStatus() == AppointmentStatus.CHECKED_IN) {
+            throw new BadRequestException("Không thể hủy lịch hẹn đã check-in tiếp nhận");
         }
 
         appointment.setStatus(AppointmentStatus.CANCELLED);
@@ -211,10 +216,12 @@ public class AppointmentService {
     public List<AppointmentResponse> getAllAppointments(LocalDate date) {
         if (date != null) {
             return appointmentRepository.findByAppointmentDateOrderByStartTimeAsc(date).stream()
+                    .sorted(Comparator.comparing(Appointment::getId).reversed())
                     .map(this::mapToResponse)
                     .collect(Collectors.toList());
         }
         return appointmentRepository.findAll().stream()
+                .sorted(Comparator.comparing(Appointment::getId).reversed())
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -222,6 +229,10 @@ public class AppointmentService {
     private AppointmentResponse mapToResponse(Appointment appointment) {
         String patientName = (appointment.getPatient() != null && appointment.getPatient().getUser() != null)
                 ? appointment.getPatient().getUser().getFullName() : "Bệnh nhân";
+        String patientPhone = (appointment.getPatient() != null && appointment.getPatient().getUser() != null)
+                ? appointment.getPatient().getUser().getPhone() : null;
+        String patientCode = appointment.getPatient() != null
+                ? appointment.getPatient().getPatientCode() : null;
         String doctorName = (appointment.getDoctor() != null && appointment.getDoctor().getUser() != null)
                 ? appointment.getDoctor().getUser().getFullName() : "Bác sĩ phụ trách";
         String departmentName = (appointment.getDoctor() != null && appointment.getDoctor().getDepartment() != null)
@@ -232,6 +243,8 @@ public class AppointmentService {
         return AppointmentResponse.builder()
                 .id(appointment.getId())
                 .patientName(patientName)
+                .patientPhone(patientPhone)
+                .patientCode(patientCode)
                 .doctorName(doctorName)
                 .departmentName(departmentName)
                 .roomName(roomName)

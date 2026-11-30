@@ -15,17 +15,20 @@ import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
 import dayjs from 'dayjs';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const LabDashboard = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchLabSummary();
+    fetchLabSummary(false);
   }, []);
 
-  const fetchLabSummary = async () => {
-    setLoading(true);
+  useAutoRefresh(() => fetchLabSummary(true), 4000);
+
+  const fetchLabSummary = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/api/lab-orders');
       const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);

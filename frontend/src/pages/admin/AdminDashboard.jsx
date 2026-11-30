@@ -24,6 +24,7 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
 import dayjs from 'dayjs';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState({
@@ -43,12 +44,14 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchData();
+    fetchData(false);
   }, []);
 
-  const fetchData = async () => {
+  useAutoRefresh(() => fetchData(true), 5000);
+
+  const fetchData = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [usersRes, deptsRes, dashRes, revRes, pieRes, invRes, billRes] = await Promise.allSettled([
         api.get('/api/users'),
         api.get('/api/departments'),

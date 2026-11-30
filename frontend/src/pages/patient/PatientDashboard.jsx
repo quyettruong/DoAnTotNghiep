@@ -47,8 +47,10 @@ const PatientDashboard = () => {
       const res = await api.get('/api/appointments/my');
       const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
       
-      // Lịch sắp tới (CONFIRMED hoặc PENDING gần nhất)
-      const upcoming = list.find(a => a.status === 'CONFIRMED' || a.status === 'PENDING') || list[0] || null;
+      // Lịch sắp tới (ưu tiên lịch đang hoạt động, bỏ qua lịch đã hủy nếu còn lịch khác)
+      const upcoming = list.find(a => a.status === 'CONFIRMED' || a.status === 'PENDING' || a.status === 'CHECKED_IN')
+        || list.find(a => a.status !== 'CANCELLED')
+        || null;
       setUpcomingAppt(upcoming);
 
       // 3 lịch khám gần nhất
@@ -336,11 +338,13 @@ const PatientDashboard = () => {
                       appt.status === 'CONFIRMED' ? 'bg-blue-100 text-blue-800' :
                       appt.status === 'COMPLETED' ? 'bg-slate-100 text-slate-700' :
                       appt.status === 'CHECKED_IN' ? 'bg-emerald-100 text-emerald-800' :
+                      appt.status === 'CANCELLED' ? 'bg-rose-100 text-rose-700' :
                       'bg-amber-100 text-amber-800'
                     }`}>
                       {appt.status === 'CONFIRMED' ? 'Đã duyệt' :
                        appt.status === 'COMPLETED' ? 'Đã khám' :
-                       appt.status === 'CHECKED_IN' ? 'Đã tiếp nhận' : 'Chờ xác nhận'}
+                       appt.status === 'CHECKED_IN' ? 'Đã tiếp nhận' :
+                       appt.status === 'CANCELLED' ? 'Đã hủy' : 'Chờ xác nhận'}
                     </span>
                     <button
                       onClick={() => setSelectedTicket(appt)}

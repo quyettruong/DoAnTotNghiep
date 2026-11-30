@@ -18,14 +18,18 @@ import java.time.LocalDate;
 public class RegisterRequest {
 
     @NotBlank(message = "Username is required")
+    @Size(min = 3, max = 50, message = "Tên đăng nhập phải từ 3 đến 50 ký tự")
     private String username;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 6, message = "Mật khẩu phải có ít nhất 6 ký tự")
+    @Size(min = 6, max = 100, message = "Mật khẩu phải từ 6 đến 100 ký tự")
     private String password;
 
+    @Size(max = 100, message = "Họ tên tối đa 100 ký tự")
     private String fullName;
+    @Size(max = 120, message = "Email tối đa 120 ký tự")
     private String email;
+    @Size(max = 20, message = "Số điện thoại tối đa 20 ký tự")
     private String phone;
     private LocalDate dob;
     private String gender;

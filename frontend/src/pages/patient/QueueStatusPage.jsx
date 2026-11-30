@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import api from '../../api/axios';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 import { 
   Users, 
   Activity, 
@@ -77,24 +78,27 @@ const QueueStatusPage = () => {
   };
 
   // 1. Fetch personal ticket if authenticated
-  const fetchMyTicket = async () => {
+  const prevStatusRef = useRef(null);
+  const fetchMyTicket = async (silent = false) => {
     if (!isAuthenticated) return;
     try {
-      setLoadingMyTicket(true);
+      if (!silent) setLoadingMyTicket(true);
       const res = await api.get('/api/queues/my-ticket');
       const list = res?.data || res || [];
       if (Array.isArray(list) && list.length > 0) {
-        // Tìm vé active (WAITING, CALLED, IN_EXAM)
-        const active = list.find(t => ['WAITING', 'CALLED', 'IN_EXAM'].includes(t.status)) || list[0];
+        // Tìm vé active (WAITING, CALLED, IN_EXAM); vé đã COMPLETED không còn nằm trong hàng đợi
+        const active = list.find(t => ['WAITING', 'CALLED', 'IN_EXAM'].includes(t.status)) || null;
         
-        // Phát chuông nếu vừa được gọi
+        // Chỉ phát chuông khi trạng thái chuyển từ WAITING sang CALLED/IN_EXAM trong phiên xem hiện tại
         if (active && (active.status === 'CALLED' || active.status === 'IN_EXAM')) {
-          if (!myTicket || myTicket.status === 'WAITING') {
+          if (prevStatusRef.current === 'WAITING') {
             playChime();
           }
         }
+        prevStatusRef.current = active?.status || null;
         setMyTicket(active);
       } else {
+        prevStatusRef.current = null;
         setMyTicket(null);
       }
       setLastUpdated(new Date());
@@ -107,9 +111,9 @@ const QueueStatusPage = () => {
   };
 
   // 2. Fetch live queue by room
-  const fetchRoomQueue = async (roomId = selectedRoomId) => {
+  const fetchRoomQueue = async (roomId = selectedRoomId, silent = false) => {
     try {
-      setLoadingRoomQueue(true);
+      if (!silent) setLoadingRoomQueue(true);
       const res = await api.get(`/api/queues/room/${roomId}?date=${dayjs().format('YYYY-MM-DD')}`);
       const list = res?.data || res || [];
       const arrayList = Array.isArray(list) ? list : [];
@@ -157,18 +161,15 @@ const QueueStatusPage = () => {
   // Effects
   useEffect(() => {
     if (isAuthenticated) {
-      fetchMyTicket();
+      fetchMyTicket(false);
     }
-    fetchRoomQueue(selectedRoomId);
-
-    // Auto-refresh every 8 seconds
-    const interval = setInterval(() => {
-      if (isAuthenticated) fetchMyTicket();
-      fetchRoomQueue(selectedRoomId);
-    }, 8000);
-
-    return () => clearInterval(interval);
+    fetchRoomQueue(selectedRoomId, false);
   }, [isAuthenticated, selectedRoomId]);
+
+  useAutoRefresh(() => {
+    if (isAuthenticated) fetchMyTicket(true);
+    fetchRoomQueue(selectedRoomId, true);
+  }, 2500, [isAuthenticated, selectedRoomId]);
 
   const selectedRoomObj = CLINIC_ROOMS.find(r => r.id === selectedRoomId) || CLINIC_ROOMS[0];
 
@@ -186,7 +187,7 @@ const QueueStatusPage = () => {
             Theo Dõi Hàng Đợi & Số Thứ Tự Khám Bệnh
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Cập nhật thời gian thực lúc {dayjs(lastUpdated).format('HH:mm:ss')} · Tự động làm mới mỗi 8 giây
+            Cập nhật thời gian thực lúc {dayjs(lastUpdated).format('HH:mm:ss')} · Tự động làm mới mỗi 2.5 giây
           </p>
         </div>
 
@@ -315,6 +316,16 @@ const QueueStatusPage = () => {
                         <CheckCircle2 className="w-4 h-4" />
                         <span>Đang trong ca khám bệnh</span>
                       </span>
+                    ) : myTicket.status === 'COMPLETED' ? (
+                      <span className="inline-flex items-center space-x-1.5 px-4 py-1.5 bg-slate-100 text-slate-700 rounded-full text-xs font-bold uppercase tracking-wider">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        <span>Đã hoàn tất khám</span>
+                      </span>
+                    ) : myTicket.status === 'SKIPPED' ? (
+                      <span className="inline-flex items-center space-x-1.5 px-4 py-1.5 bg-rose-100 text-rose-700 rounded-full text-xs font-bold uppercase tracking-wider">
+                        <Clock className="w-4 h-4 text-rose-600" />
+                        <span>Tạm qua lượt</span>
+                      </span>
                     ) : (
                       <span className="inline-flex items-center space-x-1.5 px-4 py-1.5 bg-blue-100 text-blue-800 rounded-full text-xs font-bold uppercase tracking-wider">
                         <Clock className="w-4 h-4 text-blue-600" />
@@ -349,7 +360,9 @@ const QueueStatusPage = () => {
                     <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
                       <p className="text-[11px] text-slate-400 font-bold uppercase">Ước tính chờ</p>
                       <p className="text-sm font-black text-blue-600 mt-0.5">
-                        ~{myTicket.estimatedWaitMinutes || 15} phút
+                        {myTicket.status === 'IN_EXAM' || myTicket.status === 'CALLED'
+                          ? 'Đang đến lượt'
+                          : `~${Math.max(0, myTicket.estimatedWaitMinutes ?? 15)} phút`}
                       </p>
                     </div>
 

@@ -45,6 +45,14 @@ public class ExaminationService {
                         .startedAt(LocalDateTime.now())
                         .build());
 
+        if (ticket.getStatus() == com.hospital.entity.enums.QueueStatus.WAITING
+                || ticket.getStatus() == com.hospital.entity.enums.QueueStatus.CALLED) {
+            ticket.setStatus(com.hospital.entity.enums.QueueStatus.IN_EXAM);
+            if (ticket.getCalledAt() == null) ticket.setCalledAt(LocalDateTime.now());
+            if (ticket.getStartedAt() == null) ticket.setStartedAt(LocalDateTime.now());
+            queueTicketRepository.save(ticket);
+        }
+
         // Auto-prefill Nurse Triage vitals & appointment reason if not yet recorded on Examination
         CheckIn ci = ticket.getCheckIn();
         if (ci != null) {

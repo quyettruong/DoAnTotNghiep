@@ -162,28 +162,26 @@ public class DataSeeder implements CommandLineRunner {
                 s6_0, s6_1, s6_2
         ));
 
-        // Seed Appointments
+        // Seed Appointments (keep today/tomorrow as PENDING; p1 starts clean with only yesterday's completed visit)
         List<Appointment> apps = Arrays.asList(
-                // Patient 1
-                createAppointment(p1, dr1, s1_0, today, LocalTime.of(8, 30), AppointmentStatus.CONFIRMED, "Khám tổng quát"),
-                createAppointment(p1, dr2, s2_1, tomorrow, LocalTime.of(9, 0), AppointmentStatus.PENDING, "Đau dạ dày"),
+                // Patient 1 (past completed history only — ready for clean live booking demo)
                 createAppointment(p1, dr3, s3_past, yesterday, LocalTime.of(14, 0), AppointmentStatus.COMPLETED, "Đau họng"),
                 
                 // Patient 2
-                createAppointment(p2, dr2, s2_0, today, LocalTime.of(9, 30), AppointmentStatus.CONFIRMED, "Khám ngoại"),
+                createAppointment(p2, dr2, s2_0, today, LocalTime.of(9, 30), AppointmentStatus.PENDING, "Khám ngoại"),
                 createAppointment(p2, dr4, s4_1, tomorrow, LocalTime.of(10, 0), AppointmentStatus.PENDING, "Nhổ răng"),
                 
                 // Patient 3
-                createAppointment(p3, dr3, s3_0, today, LocalTime.of(13, 30), AppointmentStatus.CONFIRMED, "Viêm xoang"),
+                createAppointment(p3, dr3, s3_0, today, LocalTime.of(13, 30), AppointmentStatus.PENDING, "Viêm xoang"),
                 createAppointment(p3, dr1, s1_1, tomorrow, LocalTime.of(8, 45), AppointmentStatus.PENDING, "Đau đầu"),
                 createAppointment(p3, dr2, s2_past, yesterday, LocalTime.of(10, 30), AppointmentStatus.COMPLETED, "Cắt chỉ"),
                 
                 // Patient 4
-                createAppointment(p4, dr4, s4_0, today, LocalTime.of(8, 15), AppointmentStatus.CONFIRMED, "Trám răng"),
+                createAppointment(p4, dr4, s4_0, today, LocalTime.of(8, 15), AppointmentStatus.PENDING, "Trám răng"),
                 createAppointment(p4, dr3, s3_1, tomorrow, LocalTime.of(14, 30), AppointmentStatus.PENDING, "Ù tai"),
                 
                 // Patient 5
-                createAppointment(p5, dr1, s1_0, today, LocalTime.of(10, 0), AppointmentStatus.CONFIRMED, "Mệt mỏi"),
+                createAppointment(p5, dr1, s1_0, today, LocalTime.of(10, 0), AppointmentStatus.PENDING, "Mệt mỏi"),
                 createAppointment(p5, dr4, s4_past, yesterday, LocalTime.of(11, 0), AppointmentStatus.COMPLETED, "Khám định kỳ")
         );
         appointmentRepository.saveAll(apps);
@@ -593,53 +591,8 @@ public class DataSeeder implements CommandLineRunner {
 
         LocalDate today = LocalDate.now();
 
-        // 1. Seed CheckIn and Live QueueTicket for today's appointment if missing
+        // Seed past completed check-in, examination & prescription for yesterday's appointment
         List<Appointment> p1Appointments = appointmentRepository.findByPatientOrderByAppointmentDateDesc(p1);
-        for (Appointment app : p1Appointments) {
-            if (today.equals(app.getAppointmentDate()) && app.getStatus() == AppointmentStatus.CONFIRMED) {
-                if (checkInRepository.findByAppointment(app).isEmpty()) {
-                    CheckIn checkIn = checkInRepository.save(CheckIn.builder()
-                            .appointment(app)
-                            .checkedInAt(java.time.LocalDateTime.now().withHour(8).withMinute(15))
-                            .status(CheckInStatus.CHECKED_IN)
-                            .method("COUNTER")
-                            .bloodPressureSystolic(120)
-                            .bloodPressureDiastolic(80)
-                            .heartRate(75)
-                            .temperature(36.8)
-                            .weight(52.0)
-                            .height(160.0)
-                            .spO2(98)
-                            .triageLevel(com.hospital.entity.enums.TriageLevel.LEVEL_5_NON_URGENT)
-                            .triagedAt(java.time.LocalDateTime.now().withHour(8).withMinute(20))
-                            .triagedByUsername("staff1")
-                            .build());
-
-                    Room room = (app.getSchedule() != null && app.getSchedule().getRoom() != null)
-                            ? app.getSchedule().getRoom()
-                            : roomRepository.findAll().stream().findFirst().orElse(null);
-
-                    Doctor doctor = app.getDoctor() != null
-                            ? app.getDoctor()
-                            : doctorRepository.findAll().stream().findFirst().orElse(null);
-
-                    queueTicketRepository.save(QueueTicket.builder()
-                            .checkIn(checkIn)
-                            .room(room)
-                            .doctor(doctor)
-                            .queueDate(today)
-                            .queueNumber("A001")
-                            .status(QueueStatus.WAITING)
-                            .priorityScore(10)
-                            .estimatedWaitMinutes(10)
-                            .triageLevel(com.hospital.entity.enums.TriageLevel.LEVEL_5_NON_URGENT)
-                            .build());
-                }
-                break;
-            }
-        }
-
-        // 2. Seed past completed check-in, examination & prescription for yesterday's appointment
         if (prescriptionRepository.findByPatientOrderByCreatedAtDesc(p1).isEmpty()) {
             Appointment pastApp = p1Appointments.stream()
                     .filter(a -> a.getStatus() == AppointmentStatus.COMPLETED)
@@ -705,7 +658,7 @@ public class DataSeeder implements CommandLineRunner {
                         .patient(p1)
                         .diagnosis("Viêm họng cấp tính (J02.9)")
                         .notes("Uống sau khi ăn no. Tuyệt đối kiêng đồ uống đá lạnh và chất kích thích.")
-                        .status("COMPLETED")
+                        .status("DISPENSED")
                         .prescribedAt(java.time.LocalDateTime.now().minusDays(1).withHour(14).withMinute(25))
                         .build());
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../../api/axios';
 import dayjs from 'dayjs';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const QueueDisplayBoard = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -60,9 +61,9 @@ const QueueDisplayBoard = () => {
 
   useEffect(() => {
     fetchQueue();
-    const interval = setInterval(fetchQueue, 5000);
-    return () => clearInterval(interval);
-  }, [roomId, previousCallingId]);
+  }, [roomId]);
+
+  useAutoRefresh(fetchQueue, 2000, [roomId, previousCallingId]);
 
   const playBeep = () => {
     try {
@@ -119,7 +120,7 @@ const QueueDisplayBoard = () => {
             >
               {rooms.map(rm => (
                 <option key={rm.id} value={rm.id}>
-                  Phòng {rm.name} {rm.deptName ? `– ${rm.deptName}` : ''}
+                  {(rm.name || '').startsWith('Phòng') ? rm.name : `Phòng ${rm.name}`} {rm.deptName ? `– ${rm.deptName}` : ''}
                 </option>
               ))}
             </select>
@@ -158,7 +159,10 @@ const QueueDisplayBoard = () => {
                 {currentCalling.queueNumber}
               </div>
               <div className="text-2xl sm:text-4xl lg:text-5xl font-black text-white mt-6 mb-2">
-                Phòng {currentCalling.roomName || currentRoomObj?.name || roomId}
+                {(() => {
+                  const rn = currentCalling.roomName || currentRoomObj?.name || String(roomId);
+                  return rn.startsWith('Phòng') ? rn : `Phòng ${rn}`;
+                })()}
               </div>
               <div className="text-base sm:text-xl text-slate-300 font-medium">
                 Bác sĩ phụ trách: <span className="text-sky-300 font-bold">{currentCalling.doctorName || 'Bác sĩ trực'}</span>

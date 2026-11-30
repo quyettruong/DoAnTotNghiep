@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import PrintQueueSlipModal from '../../components/medical/PrintQueueSlipModal';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const DEFAULT_ROOMS = [
   { id: 1, name: 'Phòng 101 - Khám Nội Tổng Quát', deptName: 'Khoa Nội' },
@@ -48,6 +49,7 @@ const CheckInPage = () => {
   const [checkingIn, setCheckingIn] = useState(false);
   const [ticket, setTicket] = useState(null);
   const [showSlipModal, setShowSlipModal] = useState(false);
+  const [pendingAppointments, setPendingAppointments] = useState([]);
 
   // Walk-in check-in states
   const [rooms, setRooms] = useState(DEFAULT_ROOMS);
@@ -67,10 +69,24 @@ const CheckInPage = () => {
 
   useEffect(() => {
     fetchAuxData();
+    fetchPendingAppointments();
     if (searchQuery) {
       handleSearch();
     }
   }, []);
+
+  const fetchPendingAppointments = async () => {
+    try {
+      const res = await api.get('/api/appointments');
+      const list = Array.isArray(res) ? res : (res?.data || []);
+      const active = list
+        .filter(a => a.status === 'CONFIRMED' || a.status === 'PENDING')
+        .sort((a, b) => (b.id || 0) - (a.id || 0));
+      setPendingAppointments(active);
+    } catch (e) {}
+  };
+
+  useAutoRefresh(fetchPendingAppointments, 3000);
 
   const fetchAuxData = async () => {
     try {
@@ -162,21 +178,28 @@ const CheckInPage = () => {
         } catch (err) {}
 
         if (!found) {
-          const today = dayjs().format('YYYY-MM-DD');
-          const res = await api.get(`/api/appointments?date=${today}`);
-          const list = Array.isArray(res) ? res : (res?.data || []);
-          found = list.find(a => 
-            a.patientPhone?.includes(parsed.value) || 
-            String(a.id) === parsed.value
-          );
+          const res = await api.get('/api/appointments');
+          const list = (Array.isArray(res) ? res : (res?.data || [])).sort((a, b) => (b.id || 0) - (a.id || 0));
+          found =
+            list.find(a =>
+              (a.status === 'CONFIRMED' || a.status === 'PENDING') &&
+              (a.patientPhone?.includes(parsed.value) || String(a.id) === parsed.value)
+            ) ||
+            list.find(a =>
+              a.patientPhone?.includes(parsed.value) ||
+              String(a.id) === parsed.value
+            );
         }
       } else {
-        const today = dayjs().format('YYYY-MM-DD');
-        const res = await api.get(`/api/appointments?date=${today}`);
-        const list = Array.isArray(res) ? res : (res?.data || []);
-        found = list.find(a => 
-          a.patientName?.toLowerCase().includes(parsed.value.toLowerCase())
-        );
+        const res = await api.get('/api/appointments');
+        const list = (Array.isArray(res) ? res : (res?.data || [])).sort((a, b) => (b.id || 0) - (a.id || 0));
+        const kw = parsed.value.toLowerCase();
+        found =
+          list.find(a =>
+            (a.status === 'CONFIRMED' || a.status === 'PENDING') &&
+            a.patientName?.toLowerCase().includes(kw)
+          ) ||
+          list.find(a => a.patientName?.toLowerCase().includes(kw));
       }
       
       if (found && found.id) {
@@ -202,6 +225,7 @@ const CheckInPage = () => {
       setShowSlipModal(true);
       toast.success('Tiếp nhận thành công! Đã cấp số thứ tự.');
       setAppointment(prev => ({...prev, status: 'CHECKED_IN'}));
+      fetchPendingAppointments();
     } catch (err) {
       toast.error(err.response?.data?.message || err.message || 'Có lỗi xảy ra khi tiếp nhận bệnh nhân');
     } finally {
@@ -377,6 +401,48 @@ const CheckInPage = () => {
             </div>
           )}
 
+          {/* Danh sách lịch hẹn mới đặt chờ tiếp nhận */}
+          {!appointment && !ticket && pendingAppointments.length > 0 && (
+            <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">Lịch hẹn chờ tiếp nhận ({pendingAppointments.length})</h3>
+                  <p className="text-xs text-slate-500">Sắp xếp mới nhất lên đầu · Bấm chọn để mở phiếu tiếp nhận ngay</p>
+                </div>
+              </div>
+              <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+                {pendingAppointments.slice(0, 10).map((apt) => (
+                  <div
+                    key={apt.id}
+                    className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-blue-600">#APPT-{String(apt.id).padStart(5, '0')}</span>
+                        <span className="font-bold text-sm text-slate-900">{apt.patientName}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          apt.status === 'CONFIRMED' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'
+                        }`}>
+                          {apt.status === 'CONFIRMED' ? 'Đã xác nhận' : 'Chờ xác nhận'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        {apt.departmentName} · {apt.doctorName} · {dayjs(apt.appointmentDate).format('DD/MM/YYYY')} {(apt.startTime || '').toString().slice(0, 5)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setError(''); setAppointment(apt); setSearchQuery(String(apt.id)); }}
+                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors"
+                    >
+                      Chọn tiếp nhận
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Chi tiết lịch hẹn tìm thấy */}
           {appointment && !ticket && (
             <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden animate-in fade-in duration-200">
@@ -427,7 +493,7 @@ const CheckInPage = () => {
                       <Calendar className="w-4 h-4 mr-1.5 text-blue-600" />
                       {dayjs(appointment.appointmentDate).format('DD/MM/YYYY')}
                       <Clock className="w-4 h-4 ml-4 mr-1.5 text-indigo-600" />
-                      {appointment.timeSlot || dayjs(appointment.appointmentDate).format('HH:mm')}
+                      {(appointment.startTime || appointment.timeSlot || '').toString().slice(0, 5) || 'Theo lịch hẹn'}
                     </p>
                   </div>
                 </div>

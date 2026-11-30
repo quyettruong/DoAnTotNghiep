@@ -277,7 +277,7 @@ const LabTestCatalogPage = () => {
           </div>
           <div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Danh mục Cận lâm sàng & Xét nghiệm</h1>
-            <p className="text-sm text-slate-500">Quản lý kỹ thuật xét nghiệm, chẩn đoán hình ảnh và biểu giá viện phí</p>
+            <p className="text-sm text-slate-500">Quản lý danh mục kỹ thuật xét nghiệm cận lâm sàng và biểu giá viện phí</p>
           </div>
         </div>
         <button

@@ -16,6 +16,7 @@ import {
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
 import PrintReceiptModal from '../../components/medical/PrintReceiptModal';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const BillingPage = () => {
   const [invoices, setInvoices] = useState([]);
@@ -51,11 +52,13 @@ const BillingPage = () => {
   const [creatingInvoice, setCreatingInvoice] = useState(false);
 
   useEffect(() => {
-    fetchData();
+    fetchData(false);
   }, []);
 
-  const fetchData = async () => {
-    setLoading(true);
+  useAutoRefresh(() => fetchData(true), 3000);
+
+  const fetchData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       let list = [];
       try {
@@ -78,9 +81,9 @@ const BillingPage = () => {
         todayRevenue: todayRev
       });
     } catch (error) {
-      toast.error(error?.message || 'Lỗi tải danh sách hóa đơn viện phí');
+      if (!silent) toast.error(error?.message || 'Lỗi tải danh sách hóa đơn viện phí');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 

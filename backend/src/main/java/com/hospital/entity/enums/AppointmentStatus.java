@@ -1,5 +1,5 @@
 package com.hospital.entity.enums;
 
 public enum AppointmentStatus {
-    PENDING, CONFIRMED, CANCELLED, COMPLETED, NO_SHOW
+    PENDING, CONFIRMED, CHECKED_IN, CANCELLED, COMPLETED, NO_SHOW
 }

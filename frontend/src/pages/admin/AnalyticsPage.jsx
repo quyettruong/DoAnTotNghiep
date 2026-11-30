@@ -352,8 +352,8 @@ const AnalyticsPage = () => {
               <Brain className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-black text-slate-900">Trung Tâm Mô Hình AI & Học Máy Kaggle</h2>
-              <p className="text-xs text-slate-500">Tích hợp trực tiếp dịch vụ Python FastAPI huấn luyện trên dữ liệu y tế Kaggle</p>
+              <h2 className="text-base font-black text-slate-900">Phân Tích & Dự Báo Vận Hành Bệnh Viện</h2>
+              <p className="text-xs text-slate-500">Theo dõi độ chính xác phân luồng triệu chứng và dự báo tỷ lệ vắng mặt theo dữ liệu lịch sử</p>
             </div>
           </div>
           <span className={`px-3 py-1 rounded-full text-xs font-bold border self-start sm:self-center ${
@@ -361,15 +361,15 @@ const AnalyticsPage = () => {
               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
               : 'bg-amber-50 text-amber-700 border-amber-200'
           }`}>
-            {aiHealth?.status === 'UP' ? 'Python AI Đang Hoạt Động (Cổng 8000)' : 'Python AI Ngoại Tuyến'}
+            {aiHealth?.status === 'UP' ? 'Hệ Thống Phân Tích Đang Hoạt Động' : 'Hệ Thống Phân Tích Ngoại Tuyến'}
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
-            <div className="text-xs font-bold text-indigo-700 uppercase">Mô hình 1 · Dự đoán bỏ hẹn No-Show</div>
+            <div className="text-xs font-bold text-indigo-700 uppercase">Bộ phân tích 1 · Dự báo tỷ lệ vắng mặt</div>
             <div className="text-sm font-black text-slate-900">
-              {aiHealth?.noshow_model?.algorithm || 'RandomForestClassifier'} · Tập dữ liệu {aiHealth?.noshow_model?.samples?.toLocaleString('vi-VN') || '110.521'} lượt khám
+              Đánh giá xác suất hẹn khám · {aiHealth?.noshow_model?.samples?.toLocaleString('vi-VN') || '110.521'} lượt lịch sử
             </div>
             <div className="text-xs text-slate-600 flex flex-wrap gap-3">
               <span>ROC-AUC: <strong className="text-slate-900">{aiHealth?.noshow_model?.metrics?.roc_auc ?? '0.7352'}</strong></span>
@@ -379,9 +379,9 @@ const AnalyticsPage = () => {
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
-            <div className="text-xs font-bold text-teal-700 uppercase">Mô hình 2 · Phân loại triệu chứng & Chuyên khoa</div>
+            <div className="text-xs font-bold text-teal-700 uppercase">Bộ phân tích 2 · Phân loại triệu chứng & Chuyên khoa</div>
             <div className="text-sm font-black text-slate-900">
-              {aiHealth?.symptom_model?.algorithm || 'MultinomialNB'} · {aiHealth?.symptom_model?.unique_diseases || '41'} nhóm bệnh · {aiHealth?.symptom_model?.samples?.toLocaleString('vi-VN') || '4.920'} mẫu Kaggle
+              Phân luồng lâm sàng · {aiHealth?.symptom_model?.unique_diseases || '41'} nhóm bệnh · {aiHealth?.symptom_model?.samples?.toLocaleString('vi-VN') || '4.920'} hồ sơ mẫu
             </div>
             <div className="text-xs text-slate-600 flex flex-wrap gap-3">
               <span>Accuracy: <strong className="text-slate-900">{((aiHealth?.symptom_model?.metrics?.accuracy ?? 1) * 100).toFixed(1)}%</strong></span>
@@ -394,7 +394,7 @@ const AnalyticsPage = () => {
         <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 space-y-3">
           <div className="text-xs font-black text-indigo-900 flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-indigo-600" />
-            <span>Mô phỏng dự đoán xác suất bỏ hẹn trực tiếp từ mô hình RandomForest Kaggle</span>
+            <span>Mô phỏng ước tính xác suất bệnh nhân vắng mặt theo hồ sơ lịch hẹn</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
             <div>

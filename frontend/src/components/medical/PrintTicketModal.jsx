@@ -1,14 +1,11 @@
 import React from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Printer, X, Hospital, Calendar, Clock, User, CheckCircle2, MapPin } from 'lucide-react';
+import { Hospital, Calendar, Clock, User, CheckCircle2, MapPin } from 'lucide-react';
 import dayjs from 'dayjs';
+import PrintableModalShell from './PrintableModalShell';
 
 export default function PrintTicketModal({ appointment, onClose }) {
   if (!appointment) return null;
-
-  const handlePrint = () => {
-    window.print();
-  };
 
   const ticketData = JSON.stringify({
     appointmentId: appointment.id,
@@ -20,35 +17,26 @@ export default function PrintTicketModal({ appointment, onClose }) {
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
-      {/* Container */}
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
-        
-        {/* Actions bar (hidden during print) */}
-        <div className="print:hidden bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-            <span className="font-bold text-sm tracking-wide">Vé Đặt Khám Điện Tử</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={handlePrint}
-              className="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-sm transition-all"
-            >
-              <Printer className="w-4 h-4" />
-              <span>In Phiếu</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+    <PrintableModalShell
+      title="Vé Đặt Khám Điện Tử"
+      icon={<CheckCircle2 className="w-5 h-5 text-emerald-400" />}
+      printLabel="In Phiếu"
+      maxWidthClass="max-w-lg"
+      onClose={onClose}
+      footer={
+        <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-xs hover:bg-slate-100 transition-colors"
+          >
+            Đóng
+          </button>
         </div>
-
-        {/* Printable Pass Content */}
-        <div className="p-8 print:p-0 bg-white" id="printable-ticket">
+      }
+    >
+      {/* Printable Pass Content */}
+      <div className="p-6 sm:p-8 print:p-0 bg-white" id="printable-ticket">
           {/* Header */}
           <div className="text-center pb-6 border-b border-dashed border-slate-200">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 mb-2">
@@ -140,9 +128,7 @@ export default function PrintTicketModal({ appointment, onClose }) {
             Vé khám điện tử có hiệu lực trong ngày đăng ký · In lúc {dayjs().format('HH:mm - DD/MM/YYYY')}
           </div>
         </div>
-
-      </div>
-    </div>
+    </PrintableModalShell>
   );
 }
 

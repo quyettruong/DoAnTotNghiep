@@ -88,7 +88,7 @@ const Navbar = ({ toggleSidebar }) => {
         } else if (user.role === 'DOCTOR') {
           const [qRes, labRes] = await Promise.allSettled([
             api.get('/api/queues/my-queue'),
-            api.get('/api/lab-orders/doctor/completed')
+            api.get('/api/lab-orders/doctor')
           ]);
           const qList = qRes.status === 'fulfilled' ? (qRes.value?.data || qRes.value || []) : [];
           const labList = labRes.status === 'fulfilled' ? (labRes.value?.data || labRes.value || []) : [];
@@ -113,7 +113,7 @@ const Navbar = ({ toggleSidebar }) => {
             });
           }
         } else if (user.role === 'LAB_TECHNICIAN') {
-          const ordRes = await api.get('/api/lab-orders?status=ORDERED').catch(() => null);
+          const ordRes = await api.get('/api/lab-orders/pending').catch(() => null);
           const ordList = ordRes?.data || ordRes || [];
           if (Array.isArray(ordList) && ordList.length > 0) {
             items.push({
@@ -135,7 +135,15 @@ const Navbar = ({ toggleSidebar }) => {
     };
 
     loadRoleAlerts();
-    return () => { mounted = false; };
+    const alertInterval = setInterval(() => {
+      if (!document.hidden) loadRoleAlerts();
+    }, 5000);
+    window.addEventListener('focus', loadRoleAlerts);
+    return () => {
+      mounted = false;
+      clearInterval(alertInterval);
+      window.removeEventListener('focus', loadRoleAlerts);
+    };
   }, [user?.role]);
 
   const handleLogout = () => {

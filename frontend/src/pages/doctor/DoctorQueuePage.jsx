@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 import { 
   Users, 
   UserPlus, 
@@ -27,12 +28,14 @@ const DoctorQueuePage = () => {
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
-    fetchQueue();
+    fetchQueue(false);
   }, []);
 
-  const fetchQueue = async () => {
+  useAutoRefresh(() => fetchQueue(true), 3000);
+
+  const fetchQueue = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await api.get(`/api/queues/my-queue?date=${dayjs().format('YYYY-MM-DD')}`);
       const rawList = Array.isArray(res) ? res : (res?.data || []);
       const queueList = rawList.map(ticket => ({
@@ -130,14 +133,14 @@ const DoctorQueuePage = () => {
 
   const renderTriageBadge = (level) => {
     if (!level) return null;
-    if (level === 'RED' || level === 'EMERGENCY') {
+    if (level === 'RED' || level === 'EMERGENCY' || level === 'LEVEL_1_RESUSCITATION' || level === 'LEVEL_2_EMERGENCY') {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
           <ShieldAlert className="w-3 h-3" /> Cấp cứu
         </span>
       );
     }
-    if (level === 'YELLOW' || level === 'URGENT') {
+    if (level === 'YELLOW' || level === 'URGENT' || level === 'LEVEL_3_URGENT') {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
           Ưu tiên

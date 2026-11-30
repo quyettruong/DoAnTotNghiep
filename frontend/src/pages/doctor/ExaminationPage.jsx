@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import PrintPrescriptionModal from '../../components/medical/PrintPrescriptionModal';
 import dayjs from 'dayjs';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const COMMON_SYMPTOMS = ['Sốt cao', 'Ho có đờm', 'Đau rát họng', 'Đau đầu', 'Chóng mặt', 'Tức ngực', 'Khó thở', 'Đau dạ dày'];
 const COMMON_ICD = [
@@ -65,11 +66,13 @@ const ExaminationPage = () => {
   // Init fetch
   useEffect(() => {
     fetchCatalogs();
-    fetchQueue();
+    fetchQueue(!ticketId);
     if (ticketId) {
       fetchExamDetails(ticketId);
     }
   }, [ticketId]);
+
+  useAutoRefresh(() => fetchQueue(false), 3000, [ticketId]);
 
   const fetchCatalogs = async () => {
     try {
@@ -84,10 +87,17 @@ const ExaminationPage = () => {
     }
   };
 
-  const fetchQueue = async () => {
+  const fetchQueue = async (autoOpenActive = false) => {
     try {
       const res = await api.get(`/api/queues/my-queue?date=${dayjs().format('YYYY-MM-DD')}`);
-      setQueue(res.data || []);
+      const list = res.data || [];
+      setQueue(list);
+      if (autoOpenActive && !ticketId && list.length > 0) {
+        const active = list.find(q => q.status === 'IN_EXAM' || q.status === 'CALLED');
+        if (active?.id) {
+          fetchExamDetails(active.id);
+        }
+      }
     } catch (error) {
       console.error('Error fetching queue:', error);
     }
@@ -186,8 +196,21 @@ const ExaminationPage = () => {
     if (!window.confirm('Xác nhận hoàn thành ca khám và chuyển hóa đơn sang Quầy thu ngân?')) return;
     try {
       await handleUpdateExam(); // save clinical info first
-      if (prescriptions.length > 0) {
-        const normalizedItems = prescriptions
+      const itemsToSave = prescriptions.length > 0
+        ? prescriptions
+        : (prescForm.medicationId
+            ? [{
+                medicationId: prescForm.medicationId,
+                dosage: prescForm.dosage || '1 viên',
+                frequency: prescForm.frequency || '2 lần/ngày',
+                duration: prescForm.duration || '5 ngày',
+                quantity: prescForm.quantity || 10,
+                instruction: prescForm.instruction || 'Uống sau ăn theo chỉ dẫn'
+              }]
+            : []);
+
+      if (itemsToSave.length > 0) {
+        const normalizedItems = itemsToSave
           .map(p => {
             const medId = p.medicationId || medications.find(m => m.name === p.medicationName)?.id;
             return medId ? {
@@ -400,7 +423,7 @@ const ExaminationPage = () => {
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <div className="text-xs font-bold text-slate-900 truncate">{q.patientName}</div>
-                  {(q.triageLevel === 'RED' || q.triageLevel === 'EMERGENCY') && (
+                  {(q.triageLevel === 'RED' || q.triageLevel === 'EMERGENCY' || q.triageLevel === 'LEVEL_1_RESUSCITATION' || q.triageLevel === 'LEVEL_2_EMERGENCY') && (
                     <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-black">CẤP CỨU</span>
                   )}
                   {q.isReturnPatient && (
@@ -427,12 +450,12 @@ const ExaminationPage = () => {
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                       #{exam.patientCode}
                     </span>
-                    {(exam.triageLevel === 'RED' || exam.triageLevel === 'EMERGENCY') && (
+                    {(exam.triageLevel === 'RED' || exam.triageLevel === 'EMERGENCY' || exam.triageLevel === 'LEVEL_1_RESUSCITATION' || exam.triageLevel === 'LEVEL_2_EMERGENCY') && (
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-600 text-white shadow-2xs">
                         🚨 Phân loại Đỏ (Cấp cứu)
                       </span>
                     )}
-                    {(exam.triageLevel === 'YELLOW' || exam.triageLevel === 'URGENT') && (
+                    {(exam.triageLevel === 'YELLOW' || exam.triageLevel === 'URGENT' || exam.triageLevel === 'LEVEL_3_URGENT') && (
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
                         ⚡ Ưu tiên (Vàng)
                       </span>

@@ -6,6 +6,7 @@ import {
 import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
 import api from '../../api/axios';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const STATUS_CONFIG = {
   PENDING: { label: 'Chờ xác nhận', color: 'bg-amber-50 text-amber-700 border-amber-200' },
@@ -32,7 +33,7 @@ export default function StaffAppointmentsPage() {
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('today'); // today | upcoming | all
+  const [tab, setTab] = useState('all'); // today | upcoming | all
   const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState('');
   const [actionLoading, setActionLoading] = useState(null);
@@ -45,30 +46,31 @@ export default function StaffAppointmentsPage() {
       const data = res?.data || res;
       if (data) {
         setNoShowPredictions(prev => ({ ...prev, [id]: data }));
-        toast.success(`Dự báo AI: Nguy cơ bỏ hẹn ${data.probability_percent}%`);
+        toast.success(`Ước tính nguy cơ vắng mặt: ${data.probability_percent}%`);
       }
     } catch {
-      toast.error('Không thể gọi mô hình AI dự đoán No-Show');
+      toast.error('Không thể tải ước tính nguy cơ vắng mặt');
     } finally {
       setActionLoading(null);
     }
   };
 
-  const fetchAppointments = useCallback(async () => {
-    setLoading(true);
+  const fetchAppointments = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = dateFilter ? { date: dateFilter } : {};
       const res = await api.get('/api/appointments', { params });
       const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
       setAppointments(list);
     } catch {
-      setAppointments([]);
+      if (!silent) setAppointments([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [dateFilter]);
 
-  useEffect(() => { fetchAppointments(); }, [fetchAppointments]);
+  useEffect(() => { fetchAppointments(false); }, [fetchAppointments]);
+  useAutoRefresh(() => fetchAppointments(true), 3000, [fetchAppointments]);
 
   const handleConfirm = async (id) => {
     setActionLoading(id + '_confirm');
@@ -112,7 +114,7 @@ export default function StaffAppointmentsPage() {
         ? isTodayDate(dateStr)
         : isUpcoming(dateStr);
     return matchSearch && matchTab;
-  });
+  }).sort((a, b) => (b.id || 0) - (a.id || 0));
 
   const tabCount = (t) => appointments.filter(a => {
     const dateStr = a.appointmentDate || a.date || '';
@@ -216,7 +218,7 @@ export default function StaffAppointmentsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-100">
-                  {['Mã LH', 'Bệnh nhân', 'Bác sĩ phụ trách', 'Chuyên khoa', 'Ngày khám', 'Giờ hẹn', 'Trạng thái', 'AI Bỏ hẹn', 'Thao tác'].map(h => (
+                  {['Mã LH', 'Bệnh nhân', 'Bác sĩ phụ trách', 'Chuyên khoa', 'Ngày khám', 'Giờ hẹn', 'Trạng thái', 'Nguy cơ vắng', 'Thao tác'].map(h => (
                     <th key={h} className="px-4 py-3.5 text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -274,7 +276,7 @@ export default function StaffAppointmentsPage() {
                             className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl text-[11px] font-bold hover:bg-indigo-100 disabled:opacity-60 transition-colors whitespace-nowrap"
                           >
                             <Sparkles size={12} />
-                            <span>{actionLoading === apt.id + '_ai' ? '...' : 'Dự báo AI'}</span>
+                            <span>{actionLoading === apt.id + '_ai' ? '...' : 'Ước tính rủi ro'}</span>
                           </button>
                         )}
                       </td>

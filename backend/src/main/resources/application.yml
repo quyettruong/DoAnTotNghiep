@@ -29,6 +29,7 @@ spring:
       hibernate:
         format_sql: false
         dialect: org.hibernate.dialect.SQLServerDialect
+        use_nationalized_character_data: true
         default_batch_fetch_size: 30
         jdbc:
           batch_size: 25
@@ -46,6 +47,9 @@ app:
     mode: ${QUEUE_MODE:PRIORITY}
   ai:
     service-url: ${AI_SERVICE_URL:http://127.0.0.1:8000}
+    internal-key: ${AI_INTERNAL_API_KEY:}
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:*,https://*.trycloudflare.com}
 
 springdoc:
   api-docs:

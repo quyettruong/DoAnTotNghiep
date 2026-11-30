@@ -1,7 +1,8 @@
 import React from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Printer, X, Hospital, User, Clock, MapPin, CheckCircle, Stethoscope, AlertTriangle } from 'lucide-react';
+import { Printer, Hospital, User, Clock, MapPin, CheckCircle, Stethoscope, AlertTriangle } from 'lucide-react';
 import dayjs from 'dayjs';
+import PrintableModalShell from './PrintableModalShell';
 
 export default function PrintQueueSlipModal({ ticket, appointment, onClose }) {
   if (!ticket && !appointment) return null;
@@ -27,34 +28,34 @@ export default function PrintQueueSlipModal({ ticket, appointment, onClose }) {
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
-        
-        {/* Actions bar (hidden in print) */}
-        <div className="print:hidden bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <CheckCircle className="w-5 h-5 text-emerald-400" />
-            <span className="font-bold text-sm tracking-wide">Phiếu Tiếp Nhận Số Thứ Tự</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={handlePrint}
-              className="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-sm transition-all"
-            >
-              <Printer className="w-4 h-4" />
-              <span>In Phiếu</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+    <PrintableModalShell
+      title="Phiếu Tiếp Nhận Số Thứ Tự"
+      icon={<CheckCircle className="w-5 h-5 text-emerald-400" />}
+      printLabel="In Phiếu"
+      maxWidthClass="max-w-md"
+      onClose={onClose}
+      footer={
+        <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm hover:bg-slate-100 transition-colors"
+          >
+            Đóng
+          </button>
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center space-x-2"
+          >
+            <Printer className="w-4 h-4" />
+            <span>In Phiếu Khám</span>
+          </button>
         </div>
-
-        {/* Printable Ticket Receipt (thermal/slip style) */}
-        <div className="p-8 print:p-6 bg-white" id="printable-queue-slip">
+      }
+    >
+      {/* Printable Ticket Receipt (thermal/slip style) */}
+      <div className="p-6 sm:p-8 print:p-6 bg-white" id="printable-queue-slip">
           {/* Header */}
           <div className="text-center pb-5 border-b border-dashed border-slate-300">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 mb-2">
@@ -124,26 +125,7 @@ export default function PrintQueueSlipModal({ ticket, appointment, onClose }) {
             </p>
           </div>
         </div>
-
-        {/* Modal actions footer (print:hidden) */}
-        <div className="print:hidden p-4 bg-slate-50 border-t border-slate-100 flex gap-3">
-          <button
-            onClick={onClose}
-            className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm hover:bg-slate-100 transition-colors"
-          >
-            Đóng
-          </button>
-          <button
-            onClick={handlePrint}
-            className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center space-x-2"
-          >
-            <Printer className="w-4 h-4" />
-            <span>In Phiếu Khám</span>
-          </button>
-        </div>
-
-      </div>
-    </div>
+    </PrintableModalShell>
   );
 }
 

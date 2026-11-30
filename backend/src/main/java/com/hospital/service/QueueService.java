@@ -68,9 +68,16 @@ public class QueueService {
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
 
+        if (appointment.getStatus() == com.hospital.entity.enums.AppointmentStatus.CANCELLED
+                || appointment.getStatus() == com.hospital.entity.enums.AppointmentStatus.COMPLETED) {
+            throw new BadRequestException("Lịch hẹn đã hủy hoặc hoàn tất không thể check-in");
+        }
         if (checkInRepository.findByAppointment(appointment).isPresent()) {
             throw new BadRequestException("Appointment is already checked in");
         }
+
+        appointment.setStatus(com.hospital.entity.enums.AppointmentStatus.CHECKED_IN);
+        appointmentRepository.save(appointment);
 
         CheckIn checkIn = CheckIn.builder()
                 .appointment(appointment)
@@ -253,7 +260,11 @@ public class QueueService {
 
         return queueTicketRepository.findByQueueDateAndDoctorAndStatusInOrderByCreatedAtAsc(date, doctor, 
                 Arrays.asList(QueueStatus.WAITING, QueueStatus.CALLED, QueueStatus.IN_EXAM))
-                .stream().map(this::mapToResponse).collect(Collectors.toList());
+                .stream()
+                .sorted(Comparator.comparingInt((QueueTicket t) -> t.getPriorityScore()).reversed()
+                        .thenComparing(QueueTicket::getCreatedAt))
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
     }
 
     public List<QueueTicketResponse> getMyQueueTicket(String username, LocalDate date) {
@@ -395,10 +406,16 @@ public class QueueService {
             return null;
         }
 
-        // If the original ticket is still actively being examined/waiting/called, just refresh WS without duplicating
+        // If the original ticket is still actively being examined/waiting/called, mark return lab results & boost priority
         if (originalTicket.getStatus() == QueueStatus.IN_EXAM
                 || originalTicket.getStatus() == QueueStatus.WAITING
                 || originalTicket.getStatus() == QueueStatus.CALLED) {
+            originalTicket.setIsReturnPatient(true);
+            originalTicket.setUrgencyLevel(8);
+            if ("PRIORITY".equalsIgnoreCase(queueMode)) {
+                originalTicket.setPriorityScore(queuePriorityService.calculatePriorityScore(originalTicket));
+            }
+            originalTicket = queueTicketRepository.save(originalTicket);
             if (originalTicket.getRoom() != null) {
                 webSocketController.broadcastQueueUpdate(originalTicket.getRoom().getId(), mapToResponse(originalTicket));
             }

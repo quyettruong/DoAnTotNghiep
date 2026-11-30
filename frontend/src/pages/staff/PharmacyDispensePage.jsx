@@ -17,6 +17,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import PrintPrescriptionModal from '../../components/medical/PrintPrescriptionModal';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const PharmacyDispensePage = () => {
   const [prescriptions, setPrescriptions] = useState([]);
@@ -28,23 +29,21 @@ const PharmacyDispensePage = () => {
   const [selectedForPrint, setSelectedForPrint] = useState(null);
 
   useEffect(() => {
-    fetchPrescriptions();
+    fetchPrescriptions(false);
   }, []);
 
-  const fetchPrescriptions = async () => {
-    setLoading(true);
+  useAutoRefresh(() => fetchPrescriptions(true), 3000);
+
+  const fetchPrescriptions = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/api/pharmacy/prescriptions');
       const data = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
       setPrescriptions(data);
-      if (data.length > 0 && expandedId === null) {
-        const firstActive = data.find(p => p.status !== 'DISPENSED');
-        if (firstActive) setExpandedId(firstActive.id);
-      }
     } catch (error) {
-      toast.error(error?.message || 'Không thể tải danh sách đơn thuốc tại quầy dược');
+      if (!silent) toast.error(error?.message || 'Không thể tải danh sách đơn thuốc tại quầy dược');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -152,7 +151,7 @@ const PharmacyDispensePage = () => {
 
         <button
           type="button"
-          onClick={fetchPrescriptions}
+          onClick={() => fetchPrescriptions(false)}
           className="self-start sm:self-center px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-2 shadow-2xs transition-colors"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-teal-600' : ''}`} />

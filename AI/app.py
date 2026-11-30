@@ -10,9 +10,9 @@ import sklearn.ensemble  # noqa: F401 - pre-import before joblib unpickling on W
 import sklearn.feature_extraction.text  # noqa: F401
 import sklearn.naive_bayes  # noqa: F401
 import sklearn.tree  # noqa: F401
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from symptom_mapper import extract_symptom_tokens, translate_precaution
 
@@ -33,13 +33,28 @@ app = FastAPI(
     version="1.0.0",
 )
 
+AI_CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "AI_CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080",
+    ).split(",")
+    if origin.strip()
+]
+AI_INTERNAL_API_KEY = os.environ.get("AI_INTERNAL_API_KEY", "").strip()
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=AI_CORS_ORIGINS,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?$",
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-Internal-Key"],
 )
+
+def verify_internal_key(x_internal_key: Optional[str]):
+    if AI_INTERNAL_API_KEY and (not x_internal_key or x_internal_key.strip() != AI_INTERNAL_API_KEY):
+        raise HTTPException(status_code=403, detail="Unauthorized internal AI request")
 
 DEPT_INFO = {
     "NOI": ("Khoa Nội Tổng Quát", "R101 - R102"),
@@ -52,22 +67,22 @@ DEPT_INFO = {
 
 
 class NoShowRequest(BaseModel):
-    gender: str = "F"
-    age: int = 35
-    lead_time_days: int = 1
-    scheduled_hour: int = 9
-    appt_dayofweek: int = 1
-    scholarship: int = 0
-    hypertension: int = 0
-    diabetes: int = 0
-    alcoholism: int = 0
-    handicap: int = 0
-    sms_received: int = 1
+    gender: str = Field(default="F", max_length=16)
+    age: int = Field(default=35, ge=0, le=120)
+    lead_time_days: int = Field(default=1, ge=0, le=365)
+    scheduled_hour: int = Field(default=9, ge=0, le=23)
+    appt_dayofweek: int = Field(default=1, ge=0, le=6)
+    scholarship: int = Field(default=0, ge=0, le=1)
+    hypertension: int = Field(default=0, ge=0, le=1)
+    diabetes: int = Field(default=0, ge=0, le=1)
+    alcoholism: int = Field(default=0, ge=0, le=1)
+    handicap: int = Field(default=0, ge=0, le=1)
+    sms_received: int = Field(default=1, ge=0, le=1)
 
 
 class SymptomRequest(BaseModel):
-    symptom_text: str = ""
-    symptoms: Optional[List[str]] = None
+    symptom_text: str = Field(default="", max_length=1000)
+    symptoms: Optional[List[str]] = Field(default=None, max_length=40)
 
 
 @app.get("/health")
@@ -95,7 +110,8 @@ def health():
 
 
 @app.post("/predict/no-show")
-def predict_noshow(req: NoShowRequest):
+def predict_noshow(req: NoShowRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
     gender_num = 1 if (req.gender or "").strip().upper().startswith("M") else 0
     lead_days = max(0, int(req.lead_time_days))
     is_same_day = 1 if lead_days == 0 else 0
@@ -146,7 +162,8 @@ def predict_noshow(req: NoShowRequest):
 
 
 @app.post("/predict/symptom")
-def predict_symptom(req: SymptomRequest):
+def predict_symptom(req: SymptomRequest, x_internal_key: Optional[str] = Header(default=None)):
+    verify_internal_key(x_internal_key)
     tokens, override_dept = extract_symptom_tokens(req.symptom_text, req.symptoms)
 
     # Calculate severity score from Kaggle Symptom-severity weights

@@ -182,10 +182,7 @@ const ClinicalSymptomNavigator = () => {
           (p) => `${p.disease_vi || p.disease_en} (${Math.round((p.probability || 0) * 100)}%)`
         );
         setResult({
-          category:
-            ai.aiSource === 'KAGGLE_PYTHON_AI'
-              ? `Mô hình AI Kaggle · ${ai.model_name || 'ML Classifier'}`
-              : 'Định hướng lâm sàng MediCare',
+          category: 'Phân luồng lâm sàng MediCare',
           deptId: DEPT_CODE_TO_ID[deptCode] || 1,
           deptCode,
           deptName: ai.recommended_department_name || 'Khoa Nội Tổng Quát',

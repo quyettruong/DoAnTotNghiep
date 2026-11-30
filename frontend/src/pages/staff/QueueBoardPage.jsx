@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import { Monitor, Volume2, Maximize, Clock, RefreshCw, DoorOpen, Users, CheckCircle2 } from 'lucide-react';
 import dayjs from 'dayjs';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const QueueBoardPage = () => {
   const [rooms, setRooms] = useState([]);
@@ -62,9 +63,11 @@ const QueueBoardPage = () => {
   useEffect(() => {
     if (!selectedRoomId) return;
     fetchQueueData(true);
-    const interval = setInterval(() => fetchQueueData(false), 8000);
-    return () => clearInterval(interval);
   }, [selectedRoomId]);
+
+  useAutoRefresh(() => {
+    if (selectedRoomId) fetchQueueData(false);
+  }, 2500, [selectedRoomId]);
 
   const fetchQueueData = async (showSpinner = false) => {
     if (!selectedRoomId) return;

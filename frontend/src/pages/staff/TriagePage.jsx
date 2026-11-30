@@ -2,6 +2,15 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import { Search, Activity, Save, User, UserCheck, AlertCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
+
+const TRIAGE_LABELS = {
+  LEVEL_1_RESUSCITATION: 'Cấp cứu',
+  LEVEL_2_EMERGENCY: 'Khẩn cấp',
+  LEVEL_3_URGENT: 'Cấp thiết',
+  LEVEL_4_SEMI_URGENT: 'Bình thường',
+  LEVEL_5_NON_URGENT: 'Không khẩn',
+};
 
 const TriagePage = () => {
   const [patients, setPatients] = useState([]);
@@ -23,11 +32,13 @@ const TriagePage = () => {
   const [fetchingList, setFetchingList] = useState(false);
 
   useEffect(() => {
-    fetchPendingPatients();
+    fetchPendingPatients(false);
   }, []);
 
-  const fetchPendingPatients = async () => {
-    setFetchingList(true);
+  useAutoRefresh(() => fetchPendingPatients(true), 3000);
+
+  const fetchPendingPatients = async (silent = false) => {
+    if (!silent) setFetchingList(true);
     try {
       const res = await api.get('/api/triage/pending');
       const data = res?.data || res || [];
@@ -47,7 +58,7 @@ const TriagePage = () => {
     } catch (e) {
       console.error('Lỗi tải danh sách phân loại:', e);
     } finally {
-      setFetchingList(false);
+      if (!silent) setFetchingList(false);
     }
   };
 
@@ -83,21 +94,21 @@ const TriagePage = () => {
       const level = res?.data || res;
       if (level && typeof level === 'string') {
         setVitals(prev => ({ ...prev, triageLevel: level }));
-        toast.success(`Hệ thống gợi ý mức độ: ${level}`);
+        toast.success(`Hệ thống gợi ý mức độ: ${TRIAGE_LABELS[level] || level}`);
       } else {
         // Fallback rule
         let fallback = 'LEVEL_4_SEMI_URGENT';
         if (Number(vitals.temperature) > 39 || (vitals.spO2 && Number(vitals.spO2) < 92)) fallback = 'LEVEL_2_EMERGENCY';
         else if (Number(vitals.temperature) > 38) fallback = 'LEVEL_3_URGENT';
         setVitals(prev => ({ ...prev, triageLevel: fallback }));
-        toast.success(`Gợi ý lâm sàng: ${fallback}`);
+        toast.success(`Gợi ý lâm sàng: ${TRIAGE_LABELS[fallback] || fallback}`);
       }
     } catch (err) {
       let fallback = 'LEVEL_4_SEMI_URGENT';
       if (Number(vitals.temperature) > 39 || (vitals.spO2 && Number(vitals.spO2) < 92)) fallback = 'LEVEL_2_EMERGENCY';
       else if (Number(vitals.temperature) > 38) fallback = 'LEVEL_3_URGENT';
       setVitals(prev => ({ ...prev, triageLevel: fallback }));
-      toast.success(`Gợi ý lâm sàng: ${fallback}`);
+      toast.success(`Gợi ý lâm sàng: ${TRIAGE_LABELS[fallback] || fallback}`);
     }
   };
 

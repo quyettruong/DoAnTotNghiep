@@ -7,6 +7,9 @@ import com.hospital.repository.AppointmentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,18 @@ public class AiIntegrationService {
 
     @Value("${app.ai.service-url:http://127.0.0.1:8000}")
     private String aiServiceUrl;
+
+    @Value("${app.ai.internal-key:}")
+    private String aiInternalKey;
+
+    private <T> HttpEntity<T> buildAiEntity(T body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (aiInternalKey != null && !aiInternalKey.isBlank()) {
+            headers.set("X-Internal-Key", aiInternalKey.trim());
+        }
+        return new HttpEntity<>(body, headers);
+    }
 
     private RestTemplate createRestTemplate() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -60,7 +75,7 @@ public class AiIntegrationService {
 
         try {
             ResponseEntity<Map> res = createRestTemplate()
-                    .postForEntity(aiServiceUrl + "/predict/symptom", req, Map.class);
+                    .postForEntity(aiServiceUrl + "/predict/symptom", buildAiEntity(req), Map.class);
             Map<String, Object> body = res.getBody() != null ? new LinkedHashMap<>(res.getBody()) : new LinkedHashMap<>();
             body.put("aiSource", "KAGGLE_PYTHON_AI");
             return body;
@@ -132,7 +147,7 @@ public class AiIntegrationService {
     public Map<String, Object> predictNoShowRaw(Map<String, Object> payload) {
         try {
             ResponseEntity<Map> res = createRestTemplate()
-                    .postForEntity(aiServiceUrl + "/predict/no-show", payload, Map.class);
+                    .postForEntity(aiServiceUrl + "/predict/no-show", buildAiEntity(payload), Map.class);
             Map<String, Object> body = res.getBody() != null ? new LinkedHashMap<>(res.getBody()) : new LinkedHashMap<>();
             body.put("aiSource", "KAGGLE_PYTHON_AI");
             return body;

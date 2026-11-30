@@ -1,16 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
-  PhoneCall, 
   Calendar, 
   Clock, 
   X, 
   ChevronUp, 
   ChevronDown, 
-  AlertTriangle, 
   Activity, 
-  ExternalLink,
-  ShieldAlert
+  ExternalLink
 } from 'lucide-react';
 import api from '../../api/axios';
 
@@ -27,7 +24,7 @@ const FloatingMedicalDock = () => {
   const location = useLocation();
 
   const [isMinimized, setIsMinimized] = useState(false);
-  const [activePopover, setActivePopover] = useState(null); // 'queue' | 'sos' | null
+  const [activePopover, setActivePopover] = useState(null); // 'queue' | null
   const [queueSearchCode, setQueueSearchCode] = useState('');
   const [quickQueueResult, setQuickQueueResult] = useState(null);
   const [lookupNotFound, setLookupNotFound] = useState(false);
@@ -82,72 +79,7 @@ const FloatingMedicalDock = () => {
 
   return (
     <>
-      {/* ── 1. MODAL KHẨN CẤP SOS (KHI BẤM NÚT CẤP CỨU) ── */}
-      {activePopover === 'sos' && (
-        <div className="print:hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-slate-900 border-2 border-rose-500/50 text-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl relative space-y-6">
-            
-            <button
-              onClick={() => setActivePopover(null)}
-              className="absolute top-4 right-4 p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center space-x-3 text-rose-500">
-              <div className="p-3 rounded-2xl bg-rose-500/20 border border-rose-500/40">
-                <ShieldAlert className="w-8 h-8 text-rose-400" />
-              </div>
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-rose-400">Trợ Giúp Y Tế Khẩn Cấp</span>
-                <h3 className="text-xl font-black text-white">Đường Dây Nóng Cấp Cứu 24/7</h3>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Nếu bạn hoặc người thân đang gặp tình trạng khó thở nặng, co giật, đau ngực cấp tính hoặc tai nạn nghiêm trọng, hãy kích hoạt cuộc gọi khẩn cấp ngay:
-            </p>
-
-            <div className="space-y-3">
-              <a
-                href="tel:115"
-                className="w-full py-3.5 px-5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white rounded-2xl font-black text-sm flex items-center justify-between shadow-lg shadow-rose-600/30 transition-all"
-              >
-                <div className="flex items-center space-x-3">
-                  <PhoneCall className="w-5 h-5" />
-                  <span>Gọi Cấp Cứu Quốc Gia (115)</span>
-                </div>
-                <span className="text-xs font-mono bg-white/20 px-2.5 py-1 rounded-lg">BẤM GỌI</span>
-              </a>
-
-              <a
-                href="tel:19001234"
-                className="w-full py-3.5 px-5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-2xl font-bold text-sm flex items-center justify-between transition-all"
-              >
-                <div className="flex items-center space-x-3">
-                  <Activity className="w-5 h-5 text-cyan-400" />
-                  <span>Trực Ban Cấp Cứu MediCare (1900 1234)</span>
-                </div>
-                <span className="text-xs font-mono text-cyan-300">24/7</span>
-              </a>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] leading-relaxed flex items-start space-x-2">
-              <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-              <span>Xe cứu thương chuyên dụng sẵn sàng xuất phát trong vòng 5 phút từ điểm trạm gần nhất.</span>
-            </div>
-
-            <button
-              onClick={() => setActivePopover(null)}
-              className="w-full py-2.5 text-slate-400 hover:text-white text-xs font-medium text-center transition-colors"
-            >
-              Đóng cửa sổ này
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── 2. POPOVER TRA CỨU HÀNG ĐỢI NHANH ── */}
+      {/* ── POPOVER TRA CỨU HÀNG ĐỢI NHANH ── */}
       {activePopover === 'queue' && (
         <div className="print:hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-80 sm:w-96 bg-slate-900/95 backdrop-blur-xl border border-slate-700 text-white p-5 rounded-3xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200">
           
@@ -301,22 +233,7 @@ const FloatingMedicalDock = () => {
               <span>Đặt Khám</span>
             </button>
 
-            {/* 4. Nút Khẩn Cấp SOS */}
-            <button
-              type="button"
-              onClick={() => setActivePopover('sos')}
-              className="relative flex items-center space-x-1.5 px-3 sm:px-3.5 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-black transition-all shadow-md shadow-rose-600/30 group"
-              title="Cấp Cứu Khẩn Cấp 115"
-            >
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-90"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
-              </span>
-              <PhoneCall className="w-3.5 h-3.5" />
-              <span>SOS</span>
-            </button>
-
-            {/* 5. Nút Thu Gọn */}
+            {/* 4. Nút Thu Gọn */}
             <button
               type="button"
               onClick={() => {

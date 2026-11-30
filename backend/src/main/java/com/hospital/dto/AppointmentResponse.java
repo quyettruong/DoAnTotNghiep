@@ -19,6 +19,8 @@ import java.time.LocalTime;
 public class AppointmentResponse {
     private Long id;
     private String patientName;
+    private String patientPhone;
+    private String patientCode;
     private String doctorName;
     private String departmentName;
     private String roomName;

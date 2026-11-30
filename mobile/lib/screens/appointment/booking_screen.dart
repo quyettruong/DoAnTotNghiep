@@ -146,7 +146,7 @@ class _BookingScreenState extends State<BookingScreen> {
         "${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}";
 
     try {
-      await HospitalService.createAppointment(
+      final createdAppt = await HospitalService.createAppointment(
         doctorId: _selectedDoctor!.id,
         scheduleId: _selectedSchedule?.id,
         appointmentDate: dateStr,
@@ -155,6 +155,8 @@ class _BookingScreenState extends State<BookingScreen> {
       );
 
       if (!mounted) return;
+      final canPopScreen = Navigator.canPop(context);
+      final apptCode = '#APPT-${createdAppt.id.toString().padLeft(5, '0')}';
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -168,26 +170,36 @@ class _BookingScreenState extends State<BookingScreen> {
             ],
           ),
           content: Text(
-            'Lịch khám tại ${_selectedDept?.name ?? ''} cùng ${_selectedDoctor?.fullName ?? ''} vào ngày $dateStr lúc $_selectedTime đã được ghi nhận vào hệ thống.',
+            'Mã lịch hẹn $apptCode tại ${_selectedDept?.name ?? ''} cùng ${_selectedDoctor?.fullName ?? ''} vào ngày $dateStr lúc $_selectedTime đã được ghi nhận.\n\nVui lòng đến Quầy tiếp nhận để check-in và nhận số thứ tự khám bệnh.',
             style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                Navigator.pop(context);
+                if (canPopScreen && mounted) {
+                  Navigator.pop(context);
+                }
               },
               child: const Text('Đóng'),
             ),
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(ctx);
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const DigitalTicketScreen()),
-                );
+                if (!mounted) return;
+                if (canPopScreen) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const DigitalTicketScreen()),
+                  );
+                } else {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const DigitalTicketScreen()),
+                  );
+                }
               },
-              child: const Text('Xem Vé Khám QR'),
+              child: const Text('Kiểm Tra Vé Khám'),
             ),
           ],
         ),
@@ -383,7 +395,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                     child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                                   )
                                 : const Icon(Icons.check_rounded),
-                            label: const Text('Xác Nhận Đặt Lịch & Nhận Số QR'),
+                            label: const Text('Xác Nhận Đặt Lịch Khám'),
                             style: ElevatedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 16),
                             ),

@@ -48,11 +48,11 @@ class _HomeScreenState extends State<HomeScreen> {
       final doctors = futures[2] as List<DoctorModel>;
 
       QueueTicketModel? active;
-      if (tickets.isNotEmpty) {
-        active = tickets.firstWhere(
-          (t) => ['WAITING', 'CALLED', 'IN_EXAM'].contains(t.status),
-          orElse: () => tickets.first,
-        );
+      final activeList = tickets
+          .where((t) => ['WAITING', 'CALLED', 'IN_EXAM'].contains(t.status))
+          .toList();
+      if (activeList.isNotEmpty) {
+        active = activeList.first;
       }
 
       if (!mounted) return;
@@ -376,7 +376,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              isCalled ? 'ĐANG GỌI VÀO PHÒNG' : 'SỐ THỨ TỰ ĐANG CHỜ',
+                              isCalled
+                                  ? 'ĐANG GỌI VÀO PHÒNG'
+                                  : (_activeTicket!.status == 'IN_EXAM'
+                                      ? 'ĐANG TRONG PHÒNG KHÁM'
+                                      : 'SỐ THỨ TỰ ĐANG CHỜ'),
                               style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,
@@ -454,7 +458,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    "BS: ${_activeTicket!.doctorName}",
+                                    _activeTicket!.doctorName.startsWith('BS')
+                                        ? _activeTicket!.doctorName
+                                        : 'BS: ${_activeTicket!.doctorName}',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -64,6 +65,7 @@ public class LabOrderService {
 
     public List<LabOrderResponse> getAllOrders() {
         return labOrderRepository.findAll().stream()
+                .sorted(Comparator.comparing(LabOrder::getId).reversed())
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }

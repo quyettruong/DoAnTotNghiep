@@ -1,13 +1,10 @@
 import React from 'react';
-import { Printer, X, Hospital, Pill, Stethoscope, AlertCircle } from 'lucide-react';
+import { Hospital, Pill, Stethoscope, AlertCircle } from 'lucide-react';
 import dayjs from 'dayjs';
+import PrintableModalShell from './PrintableModalShell';
 
 export default function PrintPrescriptionModal({ prescription, exam, onClose }) {
   if (!prescription && !exam) return null;
-
-  const handlePrint = () => {
-    window.print();
-  };
 
   const patientName = exam?.patientName || prescription?.patientName || 'Bệnh nhân';
   const patientCode = exam?.patientCode || prescription?.patientCode || 'BN-0000';
@@ -21,34 +18,16 @@ export default function PrintPrescriptionModal({ prescription, exam, onClose }) 
   const prescId = prescription?.id || exam?.id || Date.now().toString().slice(-6);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
-        
-        {/* Top Control Bar (Hidden on print) */}
-        <div className="print:hidden bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <Pill className="w-5 h-5 text-teal-400" />
-            <span className="font-bold text-sm tracking-wide">Đơn Thuốc Điện Tử Chuẩn Bộ Y Tế</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={handlePrint}
-              className="flex items-center space-x-1.5 bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all"
-            >
-              <Printer className="w-4 h-4" />
-              <span>In Đơn Thuốc</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-1.5 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Prescription Sheet (A4 clean ratio) */}
-        <div className="p-8 sm:p-10 bg-white text-slate-900 text-sm" id="printable-prescription">
+    <PrintableModalShell
+      title="Đơn Thuốc Điện Tử Chuẩn Bộ Y Tế"
+      icon={<Pill className="w-5 h-5 text-teal-400" />}
+      printLabel="In Đơn Thuốc"
+      printButtonClass="bg-teal-600 hover:bg-teal-500"
+      maxWidthClass="max-w-2xl"
+      onClose={onClose}
+    >
+      {/* Prescription Sheet (A4 clean ratio) */}
+      <div className="p-6 sm:p-10 bg-white text-slate-900 text-sm" id="printable-prescription">
           {/* Header */}
           <div className="flex justify-between items-start pb-6 border-b-2 border-slate-900">
             <div>
@@ -177,9 +156,7 @@ export default function PrintPrescriptionModal({ prescription, exam, onClose }) 
             </div>
           </div>
         </div>
-
-      </div>
-    </div>
+    </PrintableModalShell>
   );
 }
 

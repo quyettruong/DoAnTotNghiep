@@ -24,6 +24,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area
 } from 'recharts';
 import dayjs from 'dayjs';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const DoctorDashboard = () => {
   const { user } = useAuthStore();
@@ -51,12 +52,14 @@ const DoctorDashboard = () => {
   ]);
 
   useEffect(() => {
-    fetchDashboardData();
+    fetchDashboardData(false);
   }, []);
 
-  const fetchDashboardData = async () => {
+  useAutoRefresh(() => fetchDashboardData(true), 4000);
+
+  const fetchDashboardData = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await api.get('/api/queues/my-queue');
       const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
       setQueueList(list);
@@ -128,7 +131,7 @@ const DoctorDashboard = () => {
               <span>Phòng Khám Điều Trị Ngoại Trú (OPD)</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-              BS. {user?.fullName || 'Bác sĩ trực'}
+              {(user?.fullName || 'Bác sĩ trực').startsWith('BS.') ? user.fullName : `BS. ${user?.fullName || 'Bác sĩ trực'}`}
             </h1>
             <p className="text-slate-300 text-sm mt-1">
               Hôm nay là {dayjs().format('dddd, DD/MM/YYYY')} · Phòng khám đang hoạt động trực tuyến

@@ -16,6 +16,7 @@ import {
   X,
   RefreshCw
 } from 'lucide-react';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const LabOrdersPage = () => {
   const location = useLocation();
@@ -47,19 +48,21 @@ const LabOrdersPage = () => {
   });
 
   useEffect(() => {
-    fetchOrders();
+    fetchOrders(false);
   }, []);
 
-  const fetchOrders = async () => {
-    setLoading(true);
+  useAutoRefresh(() => fetchOrders(true), 3000);
+
+  const fetchOrders = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/api/lab-orders');
       const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
       setOrders(list);
     } catch (error) {
-      toast.error('Lỗi tải danh sách chỉ định cận lâm sàng');
+      if (!silent) toast.error('Lỗi tải danh sách chỉ định cận lâm sàng');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -127,7 +130,7 @@ const LabOrdersPage = () => {
     try {
       const res = await api.post(`/api/lab-orders/${selectedOrder.id}/result`, resultForm);
       const updated = res?.data || res;
-      toast.success('Đã lưu kết quả xét nghiệm / chẩn đoán hình ảnh thành công');
+      toast.success('Đã lưu kết quả xét nghiệm thành công');
       setOrders(orders.map(o => o.id === selectedOrder.id ? (updated || { ...o, status: 'COMPLETED', ...resultForm }) : o));
       setSelectedOrder(null);
       setActiveTab('COMPLETED');
@@ -143,10 +146,10 @@ const LabOrdersPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 flex items-center gap-2">
-            <Beaker className="text-blue-600" /> Quản lý Xét nghiệm & Chẩn đoán Hình ảnh
+            <Beaker className="text-blue-600" /> Quản lý Xét nghiệm Cận Lâm Sàng
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Tiếp nhận mẫu, cập nhật chỉ số sinh hóa và đính kèm phim chụp X-Quang / Siêu âm
+            Tiếp nhận mẫu bệnh phẩm và cập nhật chỉ số kết quả xét nghiệm
           </p>
         </div>
         <div className="flex items-center gap-2.5">
@@ -260,7 +263,7 @@ const LabOrdersPage = () => {
                         onClick={() => handleOpenResultModal(order)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white"
                       >
-                        <FileText size={14} /> Nhập KQ & Ảnh
+                        <FileText size={14} /> Nhập Kết Quả
                       </button>
                     )}
                     {activeTab === 'COMPLETED' && (
@@ -296,7 +299,7 @@ const LabOrdersPage = () => {
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-900 text-white flex justify-between items-center">
-              <h3 className="text-base font-black">Cập Nhật Kết Quả & Ảnh Chẩn Đoán</h3>
+              <h3 className="text-base font-black">Cập Nhật Kết Quả Xét Nghiệm</h3>
               <button onClick={() => setSelectedOrder(null)} className="text-slate-400 hover:text-white">
                 <X size={20} />
               </button>
@@ -341,7 +344,7 @@ const LabOrdersPage = () => {
                     className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500"
                     value={resultForm.resultText}
                     onChange={e => setResultForm({ ...resultForm, resultText: e.target.value })}
-                    placeholder="Mô tả chi tiết hình ảnh siêu âm, X-quang hoặc các chỉ số phụ..."
+                    placeholder="Nhận xét chuyên môn về chỉ số xét nghiệm hoặc các lưu ý thêm..."
                   />
                 </div>
 
@@ -404,7 +407,7 @@ const LabOrdersPage = () => {
                     onChange={e => setResultForm({ ...resultForm, isAbnormal: e.target.checked })}
                   />
                   <label htmlFor="isAbnormal" className="font-bold text-rose-600 flex items-center gap-1 cursor-pointer">
-                    <AlertCircle size={15} /> Đánh dấu chỉ số / hình ảnh bất thường cần lưu ý
+                    <AlertCircle size={15} /> Đánh dấu chỉ số bất thường cần lưu ý
                   </label>
                 </div>
 

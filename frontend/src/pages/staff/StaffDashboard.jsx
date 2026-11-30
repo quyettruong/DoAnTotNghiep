@@ -19,6 +19,7 @@ import {
 } from 'recharts';
 import dayjs from 'dayjs';
 import api from '../../api/axios';
+import useAutoRefresh from '../../hooks/useAutoRefresh';
 
 const StaffDashboard = () => {
   const { user } = useAuthStore();
@@ -31,21 +32,25 @@ const StaffDashboard = () => {
     pendingPrescriptions: 0
   });
   const [chartData, setChartData] = useState([]);
+  const [recentBookings, setRecentBookings] = useState([]);
 
   useEffect(() => {
-    fetchDashboard();
+    fetchDashboard(false);
   }, []);
 
-  const fetchDashboard = async () => {
-    setLoading(true);
+  useAutoRefresh(() => fetchDashboard(true), 3000);
+
+  const fetchDashboard = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const today = dayjs().format('YYYY-MM-DD');
-      const [dashRes, billRes, triageRes, rxRes, hourlyRes] = await Promise.allSettled([
+      const [dashRes, billRes, triageRes, rxRes, hourlyRes, apptsRes] = await Promise.allSettled([
         api.get('/api/stats/dashboard'),
         api.get('/api/billing/invoices/unpaid'),
         api.get('/api/triage/pending'),
         api.get('/api/pharmacy/prescriptions?status=PRESCRIBED'),
-        api.get(`/api/stats/appointments/hourly?date=${today}`)
+        api.get(`/api/stats/appointments/hourly?date=${today}`),
+        api.get('/api/appointments')
       ]);
 
       const dash = dashRes.status === 'fulfilled' ? (dashRes.value?.data || dashRes.value) : null;
@@ -53,6 +58,15 @@ const StaffDashboard = () => {
       const triages = triageRes.status === 'fulfilled' ? (triageRes.value?.data || triageRes.value || []) : [];
       const rxs = rxRes.status === 'fulfilled' ? (rxRes.value?.data || rxRes.value || []) : [];
       const hourly = hourlyRes.status === 'fulfilled' ? (hourlyRes.value?.data || hourlyRes.value || []) : [];
+      const allAppts = apptsRes.status === 'fulfilled' ? (apptsRes.value?.data || apptsRes.value || []) : [];
+      if (Array.isArray(allAppts)) {
+        setRecentBookings(
+          allAppts
+            .filter(a => a.status === 'PENDING' || a.status === 'CONFIRMED')
+            .sort((a, b) => (b.id || 0) - (a.id || 0))
+            .slice(0, 5)
+        );
+      }
 
       setStats({
         checkedIn: Number(dash?.todayCheckedIn ?? 0),
@@ -283,6 +297,49 @@ const StaffDashboard = () => {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Lịch hẹn mới đặt gần nhất */}
+      <div className="bg-white rounded-3xl shadow-xs border border-slate-200/80 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-base font-black text-slate-900">Lịch Hẹn Mới Đặt Cần Tiếp Nhận</h2>
+            <p className="text-xs text-slate-400 mt-0.5">Hiển thị cả lịch hôm nay và các ngày sắp tới mới nhất lên đầu</p>
+          </div>
+          <Link to="/staff/appointments" className="text-xs font-bold text-blue-600 hover:underline">
+            Xem tất cả lịch hẹn →
+          </Link>
+        </div>
+        {recentBookings.length === 0 ? (
+          <p className="text-xs text-slate-400 py-4 text-center">Hiện chưa có lịch hẹn mới nào đang chờ xác nhận hoặc check-in.</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {recentBookings.map(apt => (
+              <div key={apt.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-blue-600">#APPT-{String(apt.id).padStart(4, '0')}</span>
+                    <span className="text-sm font-bold text-slate-900">{apt.patientName}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      apt.status === 'CONFIRMED' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
+                    }`}>
+                      {apt.status === 'CONFIRMED' ? 'Đã xác nhận' : 'Chờ xác nhận'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {apt.departmentName} · {apt.doctorName} · {dayjs(apt.appointmentDate).format('DD/MM/YYYY')} {(apt.startTime || '').toString().slice(0, 5)}
+                  </p>
+                </div>
+                <Link
+                  to={apt.status === 'CONFIRMED' ? `/staff/check-in?id=${apt.id}` : '/staff/appointments'}
+                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors"
+                >
+                  {apt.status === 'CONFIRMED' ? 'Check-in ngay' : 'Xử lý lịch hẹn'}
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
