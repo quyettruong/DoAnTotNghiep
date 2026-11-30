@@ -40,77 +40,111 @@ Hệ thống thông tin bệnh viện thu nhỏ (**Mini HIS / EMR / Queue Manage
 
 ---
 
-## 3. Hướng Dẫn Cài Đặt & Khởi Chạy
+## 3. Hướng Dẫn Cài Đặt & Khởi Chạy (Dễ Hiểu Nhất)
 
-### Yêu cầu môi trường
-- **JDK 17+** và **Maven 3.9+** (đã tích hợp sẵn Maven portable tại `tools/apache-maven-3.9.6`)
-- **Python 3.10+** (cho phân hệ `AI/`)
-- **Node.js 18+** và **npm**
-- **Microsoft SQL Server** (SSMS hoặc Azure Data Studio)
+### Cần cài sẵn trên máy trước khi chạy
+- **Java JDK 17+** (Backend đã kèm sẵn `mvnw.cmd`, không cần cài thêm Maven rời)
+- **Python 3.10+** (cho dịch vụ `AI/`)
+- **Node.js 18+** và `npm` (cho Web `frontend/`)
+- **Microsoft SQL Server** + **SSMS** (SQL Server Management Studio)
+- **Flutter SDK** (chỉ cần nếu muốn chạy hoặc build lại App Mobile trong `mobile/`)
 
-### Bước 1: Chuẩn bị Cơ sở dữ liệu trên Microsoft SQL Server
-- Mở **SSMS** hoặc **Azure Data Studio**, kết nối vào SQL Server (`DESKTOP-KEMAOM8\SQLEXPRESS` hoặc `127.0.0.1,14333`) và tạo database trống đặt tên là `benhvien`.
-- Mặc định hệ thống sử dụng tài khoản `hospital_user`, mật khẩu `Hospital@123` cấu hình tại `backend/src/main/resources/application.yml` (hoặc tài khoản Windows Authentication).
+> **Lưu ý quan trọng:** Hệ thống gồm 3 phần chạy song song (**AI**, **Backend**, **Frontend**). Khi chạy thủ công, hãy mở **3 cửa sổ PowerShell/Terminal riêng biệt** và **giữ nguyên cả 3 cửa sổ đang chạy** trong suốt quá trình sử dụng.
 
-### Bước 2: Khởi chạy Backend (Cổng `8080`)
-Khi chạy lần đầu, `DataSeeder` sẽ tự động khởi tạo đầy đủ 6 chuyên khoa, 12 phòng khám, 6 bác sĩ, bệnh nhân mẫu, danh mục thuốc/xét nghiệm, dữ liệu tương tác thuốc và lô tồn kho dược:
+---
+
+### Cách 1: Bấm 1 lần để chạy tất cả + lấy link mở trên điện thoại (Nhanh nhất)
+Dành cho máy đã cài sẵn thư viện Python và Node.js (`frontend/dist` đã build):
+1. Đảm bảo dịch vụ **SQL Server** đang bật và đã có database `benhvien`.
+2. Nhấp đúp chuột vào file **`Mo_Web_Cloudflare.bat`** ngay tại thư mục gốc `D:\DATN\`.
+3. Hệ thống sẽ tự mở 3 cửa sổ chạy `AI`, `Backend`, `Frontend` và trả về một đường link `https://....trycloudflare.com` miễn phí để mở trực tiếp trên máy tính hoặc điện thoại.
+
+---
+
+### Cách 2: Chạy thủ công từng bước (Khuyên dùng khi kiểm tra lỗi hoặc quay video demo)
+
+#### Bước 1: Chuẩn bị Database trên SQL Server
+1. Mở **SSMS**, đăng nhập vào SQL Server (`127.0.0.1,14333` hoặc instance `SQLEXPRESS` đang chạy).
+2. Chọn **1 trong 2 cách**:
+   - **Cách A (Có sẵn dữ liệu mẫu chuẩn — khuyên dùng):** Restore file `database/benhvien_SQLServer.bak` (hoặc mở và Execute file `database/benhvien_SQLServer.sql`) để tạo database tên `benhvien`.
+   - **Cách B (Tạo trắng):** Tạo một database trống tên `benhvien`. Khi Backend khởi động lần đầu, hệ thống sẽ tự tạo bảng và nạp sẵn toàn bộ chuyên khoa, phòng khám, bác sĩ, thuốc, kho dược và tài khoản demo.
+3. Cấu hình kết nối mặc định nằm trong `backend/src/main/resources/application.yml` (`databaseName=benhvien`, user `hospital_user`, mật khẩu `Hospital@123`).
+
+#### Bước 2: Mở cửa sổ Terminal 1 — Chạy dịch vụ AI (Cổng `8000`)
+- **Lần đầu tiên** (cài thư viện rồi chạy):
 ```powershell
-cd backend
-..\tools\apache-maven-3.9.6\bin\mvn.cmd spring-boot:run
-```
-- Tài liệu API trực quan (Swagger UI): `http://localhost:8080/swagger-ui.html`
-
-### Bước 2.5: Khởi chạy Dịch vụ AI Python FastAPI (Cổng `8000`)
-Phân hệ `AI/` đã bao gồm sẵn mô hình huấn luyện trên Kaggle tại `AI/models/`:
-```powershell
-cd AI
+cd D:\DATN\AI
 py -m pip install -r requirements.txt
 py app.py
 ```
-- Để tải lại dữ liệu Kaggle và huấn luyện lại toàn bộ mô hình:
+- **Từ lần thứ 2 trở đi** (chỉ cần chạy):
 ```powershell
+cd D:\DATN\AI
+py app.py
+```
+- Thấy báo đang chạy ở `http://127.0.0.1:8000` là xong. **Không tắt cửa sổ này.**
+
+*(Chỉ dùng khi muốn tải lại dữ liệu Kaggle để huấn luyện lại mô hình AI:)*
+```powershell
+cd D:\DATN\AI
 py download_kaggle_data.py
 py train_noshow_model.py
 py train_symptom_model.py
 ```
-- API AI nội bộ chạy tại: `http://127.0.0.1:8000/health` (được Spring Boot tự động kết nối qua `/api/ai/**`).
 
-### Bước 3: Khởi chạy Frontend (Cổng `5173`)
+#### Bước 3: Mở cửa sổ Terminal 2 — Chạy Backend Spring Boot (Cổng `8080`)
 ```powershell
-cd frontend
+cd D:\DATN\backend
+.\mvnw.cmd spring-boot:run
+```
+- Chờ khoảng 15–30 giây tới khi thấy dòng `Started HospitalApplication` là thành công. **Không tắt cửa sổ này.**
+- Có thể xem tài liệu API (Swagger UI) tại: `http://localhost:8080/swagger-ui.html`
+
+#### Bước 4: Mở cửa sổ Terminal 3 — Chạy Web Frontend (Cổng `5173`)
+- **Lần đầu tiên** (cài gói thư viện rồi chạy):
+```powershell
+cd D:\DATN\frontend
 npm install
 npm run dev
 ```
-- Truy cập hệ thống Web tại: `http://localhost:5173`
-- Màn hình TV Gọi số hành lang: `http://localhost:5173/queue-display`
-
-### Bước 4: Khởi chạy Ứng dụng Bệnh nhân Mobile (Flutter)
-Ứng dụng di động dành riêng cho **Bệnh nhân** (`mobile/`):
+- **Từ lần thứ 2 trở đi** (chỉ cần chạy):
 ```powershell
-cd mobile
+cd D:\DATN\frontend
+npm run dev
+```
+- Mở trình duyệt truy cập:
+  - **Trang Web chính:** `http://localhost:5173`
+  - **Bảng TV gọi số ngoài hành lang:** `http://localhost:5173/queue-display`
+
+#### Bước 5 (Tùy chọn): Chạy App Mobile Bệnh nhân (Flutter)
+Mở **cửa sổ Terminal 4** (nhớ mở sẵn máy ảo Android hoặc cắm điện thoại Android trước):
+```powershell
+cd D:\DATN\mobile
 C:\flutter\bin\flutter.bat pub get
 C:\flutter\bin\flutter.bat run
 ```
-- **Thiết bị chạy**: Có thể chọn Giả lập Android (Android Emulator), Điện thoại Android cắm cáp USB (hoặc Wi-Fi), hoặc trình duyệt Chrome (`-d chrome`).
-- **Địa chỉ kết nối Backend**:
-  - Giả lập Android: Mặc định kết nối tự động đến `http://10.0.2.2:8080/api`.
-  - Thiết bị thật: Nhấn nút bánh răng Cài đặt tại màn hình Hồ sơ để nhập IP máy tính trong mạng nội bộ (ví dụ: `http://192.168.1.50:8080/api`).
-  - Web/Desktop: Kết nối trực tiếp `http://localhost:8080/api`.
+- **Cách App kết nối tới Backend:**
+  - **Máy ảo Android Emulator:** Tự động kết nối `http://10.0.2.2:8080/api` (không cần sửa gì).
+  - **Điện thoại thật (cùng mạng Wi-Fi):** Vào tab **Hồ sơ** -> bấm biểu tượng bánh răng **Cài đặt** -> nhập IP LAN của máy tính, ví dụ `http://192.168.1.50:8080/api`.
+  - **Trình duyệt Chrome (`flutter run -d chrome`):** Tự động kết nối `http://localhost:8080/api`.
 
 ---
 
 ## 4. Chạy Kiểm Thử Tự Động (Unit Tests & Production Build)
 
 ```powershell
-# Kiểm thử đơn vị Backend (18 kịch bản JUnit 5 + Mockito)
-.\tools\apache-maven-3.9.6\bin\mvn.cmd -f .\backend\pom.xml test
+# 1. Kiểm thử Backend (18 kịch bản JUnit 5 + Mockito)
+cd D:\DATN\backend
+.\mvnw.cmd test
 
-# Kiểm tra đóng gói tối ưu Frontend Web
-npm run build --prefix .\frontend
+# 2. Kiểm tra build Frontend Web
+cd D:\DATN\frontend
+npm run build
 
-# Phân tích tĩnh & Kiểm thử ứng dụng Mobile Flutter (0 cảnh báo, 0 lỗi)
-C:\flutter\bin\flutter.bat analyze mobile
-cd mobile; C:\flutter\bin\flutter.bat test
+# 3. Kiểm tra tĩnh & Unit Test cho Mobile Flutter
+cd D:\DATN\mobile
+C:\flutter\bin\flutter.bat analyze
+C:\flutter\bin\flutter.bat test
 ```
 
 ---
