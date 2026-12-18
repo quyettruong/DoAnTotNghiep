@@ -43,9 +43,11 @@ public class PrescriptionController {
     @PreAuthorize("hasRole('DOCTOR')")
     @Operation(summary = "Create or update prescription")
     public ResponseEntity<ApiResponse<PrescriptionResponse>> createPrescription(
-            @RequestParam Long examId, @RequestBody PrescriptionRequest request) {
+            @RequestParam Long examId,
+            @RequestBody PrescriptionRequest request,
+            Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success(
-                prescriptionService.createPrescription(examId, request)));
+                prescriptionService.createPrescription(examId, request, authentication != null ? authentication.getName() : null)));
     }
 
     @GetMapping("/examination/{examId}")

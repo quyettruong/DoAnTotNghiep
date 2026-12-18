@@ -41,3 +41,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.log
+
+# Thesis reports & Office lock files
+*.docx
+~$*.docx

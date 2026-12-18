@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import {
   Search,
@@ -11,7 +12,8 @@ import {
   RefreshCw,
   QrCode,
   ShieldCheck,
-  Percent
+  Percent,
+  Pill
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
@@ -71,7 +73,7 @@ const BillingPage = () => {
 
       setInvoices(list);
 
-      const unpaid = list.filter(i => i.status === 'UNPAID' || i.status === 'PARTIAL').length;
+      const unpaid = list.filter(i => i.status === 'UNPAID' || i.status === 'PARTIAL' || i.status === 'PENDING_CONFIRMATION').length;
       const todayPaidCount = list.filter(i => i.status === 'PAID').length;
       const todayRev = list.reduce((acc, curr) => acc + (Number(curr.paidAmount) || 0), 0);
 
@@ -91,7 +93,7 @@ const BillingPage = () => {
     setSelectedInvoice(invoice);
     const rem = invoice.remainingAmount != null ? invoice.remainingAmount : invoice.totalAmount;
     setPaymentAmount(String(rem || 0));
-    setPaymentMethod('CASH');
+    setPaymentMethod(invoice.status === 'PENDING_CONFIRMATION' ? 'TRANSFER' : 'CASH');
     setPaymentNotes(invoice.notes || '');
     setBhytCode('');
     setShowPayModal(true);
@@ -203,7 +205,7 @@ const BillingPage = () => {
   const filteredInvoices = invoices.filter(inv => {
     const matchesTab =
       tab === 'ALL' ? true :
-      tab === 'UNPAID' ? (inv.status === 'UNPAID' || inv.status === 'PARTIAL') :
+      tab === 'UNPAID' ? (inv.status === 'UNPAID' || inv.status === 'PARTIAL' || inv.status === 'PENDING_CONFIRMATION') :
       tab === 'PAID' ? inv.status === 'PAID' : true;
 
     const matchesSearch = !searchTerm ||
@@ -217,6 +219,7 @@ const BillingPage = () => {
   const getStatusBadge = (status) => {
     switch (status) {
       case 'UNPAID': return <span className="bg-rose-100 text-rose-800 px-2.5 py-1 rounded-full text-xs font-bold border border-rose-200">CHƯA THU</span>;
+      case 'PENDING_CONFIRMATION': return <span className="bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full text-xs font-bold border border-blue-200">CHỜ ĐỐI SOÁT QR</span>;
       case 'PARTIAL': return <span className="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full text-xs font-bold border border-amber-200">THU 1 PHẦN</span>;
       case 'PAID': return <span className="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full text-xs font-bold border border-emerald-200">✓ ĐÃ THU</span>;
       case 'CANCELLED': return <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full text-xs font-bold">ĐÃ HỦY</span>;
@@ -244,7 +247,7 @@ const BillingPage = () => {
         <div className="flex items-center space-x-2.5">
           <button
             type="button"
-            onClick={fetchData}
+            onClick={() => fetchData(false)}
             title="Làm mới danh sách"
             className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors shadow-2xs"
           >
@@ -309,7 +312,7 @@ const BillingPage = () => {
               onClick={() => setTab('UNPAID')}
               className={`px-4 py-2 rounded-xl transition-all ${tab === 'UNPAID' ? 'bg-white text-rose-600 shadow-xs font-black' : 'hover:text-slate-900'}`}
             >
-              Chưa Thu ({invoices.filter(i => i.status === 'UNPAID' || i.status === 'PARTIAL').length})
+              Chưa Thu ({invoices.filter(i => i.status === 'UNPAID' || i.status === 'PARTIAL' || i.status === 'PENDING_CONFIRMATION').length})
             </button>
             <button
               onClick={() => setTab('PAID')}
@@ -399,10 +402,23 @@ const BillingPage = () => {
                           <button
                             type="button"
                             onClick={() => handlePayClick(inv)}
-                            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs transition-colors shadow-2xs"
+                            className={`px-3 py-1.5 text-white rounded-lg font-bold text-xs transition-colors shadow-2xs ${
+                              inv.status === 'PENDING_CONFIRMATION'
+                                ? 'bg-emerald-600 hover:bg-emerald-700'
+                                : 'bg-blue-600 hover:bg-blue-700'
+                            }`}
                           >
-                            Thu Tiền
+                            {inv.status === 'PENDING_CONFIRMATION' ? 'Duyệt QR' : 'Thu Tiền'}
                           </button>
+                        ) : inv.medicationFee > 0 ? (
+                          <Link
+                            to="/staff/pharmacy"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 rounded-lg font-bold text-xs transition-colors whitespace-nowrap"
+                            title="Mở Quầy Dược để xuất phát thuốc"
+                          >
+                            <Pill className="w-3.5 h-3.5" />
+                            <span>Phát thuốc</span>
+                          </Link>
                         ) : null}
 
                         <button

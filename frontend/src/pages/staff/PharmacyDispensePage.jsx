@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import dayjs from 'dayjs';
 import { toast } from 'react-hot-toast';
@@ -23,7 +24,7 @@ const PharmacyDispensePage = () => {
   const [prescriptions, setPrescriptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dispensingId, setDispensingId] = useState(null);
-  const [tab, setTab] = useState('ACTIVE'); // ACTIVE | DISPENSED | ALL
+  const [tab, setTab] = useState('ACTIVE'); // ACTIVE | DISPENSED | SHORTAGE | ALL
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedId, setExpandedId] = useState(null);
   const [selectedForPrint, setSelectedForPrint] = useState(null);
@@ -94,11 +95,15 @@ const PharmacyDispensePage = () => {
   ).length;
 
   const filteredList = prescriptions.filter(p => {
+    const isShort = p.status !== 'DISPENSED' && p.status !== 'CANCELLED' &&
+      (p.items || []).some(i => (i.availableStock ?? 0) < (i.quantity || 1));
     const matchesTab =
       tab === 'ALL'
         ? true
         : tab === 'DISPENSED'
         ? p.status === 'DISPENSED'
+        : tab === 'SHORTAGE'
+        ? isShort
         : p.status !== 'DISPENSED' && p.status !== 'CANCELLED';
 
     const kw = searchTerm.trim().toLowerCase();
@@ -159,9 +164,15 @@ const PharmacyDispensePage = () => {
         </button>
       </div>
 
-      {/* KPI Summary */}
+      {/* KPI Summary (Clickable Filters) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs flex items-center gap-4">
+        <button
+          type="button"
+          onClick={() => setTab('ACTIVE')}
+          className={`text-left bg-white rounded-3xl p-5 border shadow-xs flex items-center gap-4 transition-all hover:shadow-md ${
+            tab === 'ACTIVE' ? 'border-amber-300 ring-2 ring-amber-400/20' : 'border-slate-200'
+          }`}
+        >
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <Clock className="w-6 h-6" />
           </div>
@@ -169,9 +180,15 @@ const PharmacyDispensePage = () => {
             <p className="text-xs font-semibold text-slate-400">Đơn chờ cấp phát</p>
             <h3 className="text-2xl font-black text-slate-900 mt-0.5">{pendingCount} đơn</h3>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs flex items-center gap-4">
+        <button
+          type="button"
+          onClick={() => setTab('DISPENSED')}
+          className={`text-left bg-white rounded-3xl p-5 border shadow-xs flex items-center gap-4 transition-all hover:shadow-md ${
+            tab === 'DISPENSED' ? 'border-emerald-300 ring-2 ring-emerald-400/20' : 'border-slate-200'
+          }`}
+        >
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
             <PackageCheck className="w-6 h-6" />
           </div>
@@ -179,9 +196,15 @@ const PharmacyDispensePage = () => {
             <p className="text-xs font-semibold text-slate-400">Đã xuất kho hoàn tất</p>
             <h3 className="text-2xl font-black text-slate-900 mt-0.5">{dispensedCount} đơn</h3>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs flex items-center gap-4">
+        <button
+          type="button"
+          onClick={() => setTab('SHORTAGE')}
+          className={`text-left bg-white rounded-3xl p-5 border shadow-xs flex items-center gap-4 transition-all hover:shadow-md ${
+            tab === 'SHORTAGE' ? 'border-rose-300 ring-2 ring-rose-400/20' : 'border-slate-200'
+          }`}
+        >
           <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-6 h-6" />
           </div>
@@ -189,7 +212,7 @@ const PharmacyDispensePage = () => {
             <p className="text-xs font-semibold text-slate-400">Đơn thiếu tồn kho khả dụng</p>
             <h3 className="text-2xl font-black text-rose-600 mt-0.5">{shortagePrescCount} đơn</h3>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Filter & Table Card */}
@@ -315,9 +338,30 @@ const PharmacyDispensePage = () => {
                           {dayjs(presc.prescribedAt || presc.createdAt).format('DD/MM/YYYY HH:mm')}
                         </span>
                       </div>
+                      {!isDispensed && hasShortage && (
+                        <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            Kho không đủ thuốc để xuất:{' '}
+                            {(presc.items || [])
+                              .filter(i => (i.availableStock ?? 0) < (i.quantity || 1))
+                              .map(i => `${i.medicationName} (cần ${i.quantity}, tồn ${i.availableStock ?? 0})`)
+                              .join(', ')}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 self-end lg:self-center">
+                      {!isDispensed && presc.invoiceStatus !== 'PAID' && (
+                        <Link
+                          to="/staff/billing"
+                          className="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors whitespace-nowrap"
+                          title="Mở quầy thu ngân để thanh toán hóa đơn trước khi phát thuốc"
+                        >
+                          Thu ngân →
+                        </Link>
+                      )}
                       <button
                         type="button"
                         onClick={() => setSelectedForPrint(presc)}

@@ -142,7 +142,7 @@ const LabOrdersPage = () => {
   const isPdf = (url) => url?.toLowerCase().endsWith('.pdf');
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 flex items-center gap-2">
@@ -159,13 +159,13 @@ const LabOrdersPage = () => {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Tìm bệnh nhân, mã BN, tên XN..."
-              className="w-full pl-10 pr-4 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full pl-10 pr-4 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
             />
             <Search className="absolute left-3.5 top-2.5 text-slate-400" size={16} />
           </div>
           <button
             type="button"
-            onClick={fetchOrders}
+            onClick={() => fetchOrders(false)}
             className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
             title="Làm mới"
           >
@@ -175,17 +175,19 @@ const LabOrdersPage = () => {
       </div>
 
       {/* Tabs */}
-      <div className="flex space-x-1 border-b border-slate-200">
+      <div className="inline-flex bg-slate-100 p-1 rounded-2xl gap-1">
         {['ORDERED', 'IN_PROGRESS', 'COMPLETED'].map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
-              activeTab === tab ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
+            className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all ${
+              activeTab === tab ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             {tab === 'ORDERED' ? 'Chờ xử lý' : tab === 'IN_PROGRESS' ? 'Đang thực hiện' : 'Đã trả kết quả'}
-            <span className="ml-2 bg-slate-100 text-slate-600 py-0.5 px-2 rounded-full text-xs">
+            <span className={`ml-2 py-0.5 px-2 rounded-full text-xs ${
+              activeTab === tab ? 'bg-blue-50 text-blue-700' : 'bg-slate-200/70 text-slate-600'
+            }`}>
               {orders.filter(o => o.status === tab).length}
             </span>
           </button>
@@ -193,7 +195,8 @@ const LabOrdersPage = () => {
       </div>
 
       {/* List */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-slate-200">
           <thead className="bg-slate-50">
             <tr>
@@ -208,7 +211,14 @@ const LabOrdersPage = () => {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-slate-100">
-            {filteredOrders.length > 0 ? (
+            {loading ? (
+              <tr>
+                <td colSpan={activeTab === 'COMPLETED' ? 6 : 5} className="px-6 py-12 text-center text-slate-400 text-sm">
+                  <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
+                  Đang tải danh sách chỉ định xét nghiệm...
+                </td>
+              </tr>
+            ) : filteredOrders.length > 0 ? (
               filteredOrders.map(order => (
                 <tr key={order.id} className="hover:bg-slate-50/70">
                   <td className="px-5 py-4 whitespace-nowrap text-xs text-slate-500 font-mono">
@@ -292,6 +302,7 @@ const LabOrdersPage = () => {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Result & Diagnostic Image Upload Modal */}

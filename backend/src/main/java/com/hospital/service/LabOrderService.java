@@ -3,6 +3,7 @@ package com.hospital.service;
 import com.hospital.dto.*;
 import com.hospital.entity.*;
 import com.hospital.entity.enums.LabOrderStatus;
+import com.hospital.exception.BadRequestException;
 import com.hospital.exception.ResourceNotFoundException;
 import com.hospital.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -81,6 +82,11 @@ public class LabOrderService {
 
     @Transactional
     public LabOrderResponse submitResult(Long orderId, LabResultRequest req) {
+        if (req == null
+                || ((req.getResultValue() == null || req.getResultValue().isBlank())
+                && (req.getResultText() == null || req.getResultText().isBlank()))) {
+            throw new BadRequestException("Vui lòng nhập chỉ số hoặc nhận định kết quả xét nghiệm");
+        }
         LabOrder order = labOrderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
         order.setStatus(LabOrderStatus.COMPLETED);

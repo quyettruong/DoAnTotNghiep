@@ -9,6 +9,7 @@ const PrescriptionPage = () => {
   const [prescriptions, setPrescriptions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [expandedId, setExpandedId] = useState(null);
   const [selectedPrescForPrint, setSelectedPrescForPrint] = useState(null);
 
@@ -30,6 +31,9 @@ const PrescriptionPage = () => {
   };
 
   const filteredPrescriptions = prescriptions.filter(p => {
+    const isDisp = p.status === 'DISPENSED';
+    if (statusFilter === 'DISPENSED' && !isDisp) return false;
+    if (statusFilter === 'PENDING' && isDisp) return false;
     const kw = searchTerm.trim().toLowerCase();
     if (!kw) return true;
     const matchDrug = (p.items || []).some(it =>
@@ -44,7 +48,7 @@ const PrescriptionPage = () => {
   });
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
+    <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 flex items-center gap-2">
@@ -55,14 +59,30 @@ const PrescriptionPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <div className="relative w-full sm:w-72">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+            {[
+              { key: 'ALL', label: `Tất cả (${prescriptions.length})` },
+              { key: 'PENDING', label: `Chờ phát (${prescriptions.filter(p => p.status !== 'DISPENSED').length})` },
+              { key: 'DISPENSED', label: `Đã phát (${prescriptions.filter(p => p.status === 'DISPENSED').length})` },
+            ].map(t => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setStatusFilter(t.key)}
+                className={`px-3 py-1.5 rounded-lg transition-all ${statusFilter === t.key ? 'bg-white text-teal-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative w-full sm:w-64">
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Tìm bệnh nhân, chẩn đoán, tên thuốc..."
-              className="w-full pl-10 pr-4 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+              className="w-full pl-10 pr-4 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white"
             />
             <Search className="absolute left-3.5 top-2.5 text-slate-400" size={16} />
           </div>
@@ -77,7 +97,8 @@ const PrescriptionPage = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-slate-200">
           <thead className="bg-slate-50">
             <tr>
@@ -189,6 +210,7 @@ const PrescriptionPage = () => {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {selectedPrescForPrint && (

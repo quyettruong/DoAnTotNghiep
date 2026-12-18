@@ -10,69 +10,110 @@ import {
 const Sidebar = ({ isOpen, toggleSidebar }) => {
   const { user } = useAuthStore();
 
-  const getNavItems = () => {
+  const getNavGroups = () => {
     const role = user?.role;
-    
-    const commonItems = [
-      { path: '/profile', name: 'Hồ sơ cá nhân', icon: <Users size={20} /> }
-    ];
 
     switch (role) {
       case 'ADMIN':
         return [
-          { path: '/admin', name: 'Tổng quan', icon: <LayoutDashboard size={20} /> },
-          { path: '/admin/analytics', name: 'Thống kê chi tiết', icon: <PieChart size={20} /> },
-          { path: '/admin/users', name: 'Quản lý người dùng', icon: <Users size={20} /> },
-          { path: '/admin/departments', name: 'Quản lý phòng ban', icon: <Hospital size={20} /> },
-          { path: '/admin/inventory', name: 'Quản lý kho thuốc', icon: <Package size={20} /> },
-          { path: '/admin/medications', name: 'Danh mục thuốc', icon: <Pill size={20} /> },
-          { path: '/admin/lab-tests', name: 'Danh mục XN', icon: <FlaskConical size={20} /> },
-          { path: '/admin/settings', name: 'Cài đặt hệ thống', icon: <Settings size={20} /> },
-          ...commonItems
+          {
+            label: 'Tổng quan & Phân tích',
+            items: [
+              { path: '/admin', name: 'Tổng quan', icon: <LayoutDashboard size={19} /> },
+              { path: '/admin/analytics', name: 'Thống kê & AI', icon: <PieChart size={19} /> },
+            ]
+          },
+          {
+            label: 'Tổ chức & Nhân sự',
+            items: [
+              { path: '/admin/users', name: 'Quản lý người dùng', icon: <Users size={19} /> },
+              { path: '/admin/departments', name: 'Khoa & Phòng khám', icon: <Hospital size={19} /> },
+            ]
+          },
+          {
+            label: 'Dược & Cận lâm sàng',
+            items: [
+              { path: '/admin/inventory', name: 'Kho thuốc & Lô hàng', icon: <Package size={19} /> },
+              { path: '/admin/medications', name: 'Danh mục thuốc', icon: <Pill size={19} /> },
+              { path: '/admin/lab-tests', name: 'Danh mục xét nghiệm', icon: <FlaskConical size={19} /> },
+            ]
+          },
+          {
+            label: 'Hệ thống',
+            items: [
+              { path: '/admin/settings', name: 'Cài đặt hệ thống', icon: <Settings size={19} /> },
+            ]
+          }
         ];
       case 'DOCTOR':
         return [
-          { path: '/doctor', name: 'Tổng quan', icon: <LayoutDashboard size={20} /> },
-          { path: '/doctor/queue', name: 'Hàng đợi phòng', icon: <ListOrdered size={20} /> },
-          { path: '/doctor/examination', name: 'Khám bệnh', icon: <Stethoscope size={20} /> },
-          { path: '/doctor/prescriptions', name: 'Đơn thuốc', icon: <Pill size={20} /> },
-          { path: '/doctor/schedule', name: 'Lịch làm việc', icon: <Calendar size={20} /> },
-          ...commonItems
+          {
+            label: 'Khám chữa bệnh',
+            items: [
+              { path: '/doctor', name: 'Tổng quan', icon: <LayoutDashboard size={19} /> },
+              { path: '/doctor/queue', name: 'Hàng đợi phòng', icon: <ListOrdered size={19} /> },
+              { path: '/doctor/examination', name: 'Bàn khám bệnh', icon: <Stethoscope size={19} /> },
+            ]
+          },
+          {
+            label: 'Hồ sơ & Lịch trực',
+            items: [
+              { path: '/doctor/prescriptions', name: 'Đơn thuốc đã kê', icon: <Pill size={19} /> },
+              { path: '/doctor/schedule', name: 'Lịch làm việc', icon: <Calendar size={19} /> },
+            ]
+          }
         ];
       case 'STAFF':
         return [
-          { path: '/staff', name: 'Tổng quan', icon: <LayoutDashboard size={20} /> },
-          { path: '/staff/check-in', name: 'Tiếp nhận bệnh nhân', icon: <ClipboardList size={20} /> },
-          { path: '/staff/triage', name: 'Phân loại BN', icon: <HeartPulse size={20} /> },
-          { path: '/staff/billing', name: 'Thu ngân', icon: <DollarSign size={20} /> },
-          { path: '/staff/pharmacy', name: 'Quầy phát thuốc', icon: <Pill size={20} /> },
-          { path: '/staff/queue-board', name: 'Bảng hàng đợi', icon: <Activity size={20} /> },
-          { path: '/staff/appointments', name: 'Quản lý lịch hẹn', icon: <Calendar size={20} /> },
-          ...commonItems
+          {
+            label: 'Tiếp nhận & Điều phối',
+            items: [
+              { path: '/staff', name: 'Tổng quan', icon: <LayoutDashboard size={19} /> },
+              { path: '/staff/appointments', name: 'Quản lý lịch hẹn', icon: <Calendar size={19} /> },
+              { path: '/staff/check-in', name: 'Tiếp nhận bệnh nhân', icon: <ClipboardList size={19} /> },
+              { path: '/staff/triage', name: 'Phân loại sinh hiệu', icon: <HeartPulse size={19} /> },
+              { path: '/staff/queue-board', name: 'Bảng hàng đợi', icon: <Activity size={19} /> },
+            ]
+          },
+          {
+            label: 'Viện phí & Nhà thuốc',
+            items: [
+              { path: '/staff/billing', name: 'Thu ngân viện phí', icon: <DollarSign size={19} /> },
+              { path: '/staff/pharmacy', name: 'Quầy phát thuốc', icon: <Pill size={19} /> },
+            ]
+          }
         ];
       case 'LAB_TECHNICIAN':
         return [
-          { path: '/lab', name: 'Tổng quan', icon: <LayoutDashboard size={20} /> },
-          { path: '/lab/orders', name: 'Quản lý xét nghiệm', icon: <FlaskConical size={20} /> },
-          ...commonItems
+          {
+            label: 'Xét nghiệm cận lâm sàng',
+            items: [
+              { path: '/lab', name: 'Tổng quan', icon: <LayoutDashboard size={19} /> },
+              { path: '/lab/orders', name: 'Quản lý xét nghiệm', icon: <FlaskConical size={19} /> },
+            ]
+          }
         ];
       case 'PATIENT':
       default:
         return [
-          { path: '/patient', name: 'Tổng quan', icon: <LayoutDashboard size={20} /> },
-          { path: '/patient/appointments/new', name: 'Đặt lịch khám', icon: <Calendar size={20} /> },
-          { path: '/patient/appointments', name: 'Lịch hẹn của tôi', icon: <Clock size={20} /> },
-          { path: '/patient/queue', name: 'Hàng đợi', icon: <ListOrdered size={20} /> },
-          { path: '/patient/history', name: 'Lịch sử khám', icon: <FileText size={20} /> },
-          { path: '/patient/prescriptions', name: 'Đơn thuốc', icon: <Pill size={20} /> },
-          { path: '/patient/invoices', name: 'Hóa đơn của tôi', icon: <DollarSign size={20} /> },
-          { path: '/patient/follow-ups', name: 'Lịch tái khám', icon: <HeartPulse size={20} /> },
-          ...commonItems
+          {
+            label: 'Dịch vụ bệnh nhân',
+            items: [
+              { path: '/patient', name: 'Tổng quan', icon: <LayoutDashboard size={19} /> },
+              { path: '/patient/appointments/new', name: 'Đặt lịch khám', icon: <Calendar size={19} /> },
+              { path: '/patient/appointments', name: 'Lịch hẹn của tôi', icon: <Clock size={19} /> },
+              { path: '/patient/queue', name: 'Hàng đợi', icon: <ListOrdered size={19} /> },
+              { path: '/patient/history', name: 'Lịch sử khám', icon: <FileText size={19} /> },
+              { path: '/patient/prescriptions', name: 'Đơn thuốc', icon: <Pill size={19} /> },
+              { path: '/patient/invoices', name: 'Hóa đơn của tôi', icon: <DollarSign size={19} /> },
+              { path: '/patient/follow-ups', name: 'Lịch tái khám', icon: <HeartPulse size={19} /> },
+            ]
+          }
         ];
     }
   };
 
-  const navItems = getNavItems();
+  const navGroups = getNavGroups();
 
   const getRoleBadge = () => {
     switch (user?.role) {
@@ -116,36 +157,40 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
         </div>
 
         {/* Navigation Items */}
-        <div className="px-3 py-5 overflow-y-auto flex-1 space-y-6 custom-scrollbar">
-          <div>
-            <div className="px-3 mb-2 flex items-center justify-between">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                Chức năng chính
-              </p>
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${roleInfo.badge}`}>
-                {user?.role}
-              </span>
-            </div>
-            <nav className="space-y-1">
-              {navItems.map((item, index) => (
-                <NavLink
-                  key={index}
-                  to={item.path}
-                  end={item.path === '/patient' || item.path === '/admin' || item.path === '/doctor' || item.path === '/staff' || item.path === '/lab'}
-                  className={({ isActive }) =>
-                    `flex items-center px-3.5 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 group ${
-                      isActive
-                        ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-blue-600/20 font-semibold'
-                        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
-                    }`
-                  }
-                >
-                  <span className="mr-3 transition-transform group-hover:scale-110">{item.icon}</span>
-                  <span className="truncate">{item.name}</span>
-                </NavLink>
-              ))}
-            </nav>
+        <div className="px-3 py-4 overflow-y-auto flex-1 space-y-5 custom-scrollbar">
+          <div className="px-3 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Vai trò</span>
+            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${roleInfo.badge}`}>
+              {roleInfo.label}
+            </span>
           </div>
+          {navGroups.map((group, gIdx) => (
+            <div key={gIdx}>
+              <p className="px-3 mb-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                {group.label}
+              </p>
+              <nav className="space-y-1">
+                {group.items.map((item, index) => (
+                  <NavLink
+                    key={index}
+                    to={item.path}
+                    onClick={() => { if (isOpen) toggleSidebar(); }}
+                    end={item.path === '/patient' || item.path === '/admin' || item.path === '/doctor' || item.path === '/staff' || item.path === '/lab'}
+                    className={({ isActive }) =>
+                      `flex items-center px-3.5 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 group ${
+                        isActive
+                          ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-blue-600/20 font-semibold'
+                          : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
+                      }`
+                    }
+                  >
+                    <span className="mr-3 transition-transform group-hover:scale-110">{item.icon}</span>
+                    <span className="truncate">{item.name}</span>
+                  </NavLink>
+                ))}
+              </nav>
+            </div>
+          ))}
         </div>
         
         {/* User Card Footer */}

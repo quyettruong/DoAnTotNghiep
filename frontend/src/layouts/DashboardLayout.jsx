@@ -20,8 +20,8 @@ const DashboardLayout = () => {
         <Navbar toggleSidebar={toggleSidebar} />
         
         {/* Main scrollable area */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8 custom-scrollbar print:p-0 print:overflow-visible">
-          <div className="max-w-7xl mx-auto">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-7 custom-scrollbar print:p-0 print:overflow-visible">
+          <div className="max-w-[1520px] mx-auto">
             <Outlet />
           </div>
         </main>

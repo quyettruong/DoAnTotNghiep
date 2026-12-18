@@ -24,6 +24,6 @@ public interface DrugInventoryRepository extends JpaRepository<DrugInventory, Lo
     
     List<DrugInventory> findByExpiryDateBefore(LocalDate date);
     
-    @Query("SELECT d FROM DrugInventory d WHERE d.medication = :med AND d.stockQuantity > 0 ORDER BY d.expiryDate ASC")
+    @Query("SELECT d FROM DrugInventory d WHERE d.medication = :med AND d.stockQuantity > 0 AND (d.expiryDate IS NULL OR d.expiryDate >= CURRENT_DATE) ORDER BY d.expiryDate ASC")
     List<DrugInventory> findAvailableByMedicationOrderByExpiry(@Param("med") Medication medication);
 }

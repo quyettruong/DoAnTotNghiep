@@ -24,6 +24,7 @@ public class PrescriptionService {
     private final PrescriptionItemRepository prescriptionItemRepository;
     private final ExaminationRepository examinationRepository;
     private final MedicationRepository medicationRepository;
+    private final DrugInventoryRepository drugInventoryRepository;
     private final PatientRepository patientRepository;
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
@@ -31,8 +32,63 @@ public class PrescriptionService {
 
     @Transactional
     public PrescriptionResponse createPrescription(Long examId, PrescriptionRequest request) {
+        return createPrescription(examId, request, null);
+    }
+
+    @Transactional
+    public PrescriptionResponse createPrescription(Long examId, PrescriptionRequest request, String doctorUsername) {
         Examination exam = examinationRepository.findById(examId)
                 .orElseThrow(() -> new ResourceNotFoundException("Examination not found"));
+
+        if (doctorUsername != null && exam.getDoctor() != null && exam.getDoctor().getUser() != null) {
+            User caller = userRepository.findByUsername(doctorUsername).orElse(null);
+            if (caller != null
+                    && caller.getRole() == Role.DOCTOR
+                    && exam.getDoctor().getUser().getId() != null
+                    && !exam.getDoctor().getUser().getId().equals(caller.getId())) {
+                throw new BadRequestException("Bạn không phải bác sĩ phụ trách ca khám này nên không thể kê đơn thuốc.");
+            }
+        }
+
+        if (request == null || request.getItems() == null || request.getItems().isEmpty()) {
+            throw new BadRequestException("Đơn thuốc phải có ít nhất 1 loại thuốc");
+        }
+
+        // Validate real-time non-expired stock before saving prescription or billing medication fee
+        java.util.Map<Long, Integer> requestedQtyByMed = new java.util.LinkedHashMap<>();
+        java.util.Map<Long, Medication> medCache = new java.util.HashMap<>();
+        for (PrescriptionItemRequest itemReq : request.getItems()) {
+            if (itemReq.getMedicationId() == null) {
+                throw new BadRequestException("Thiếu mã thuốc trong đơn");
+            }
+            Medication med = medCache.computeIfAbsent(itemReq.getMedicationId(), id ->
+                    medicationRepository.findById(id)
+                            .orElseThrow(() -> new ResourceNotFoundException("Medication not found")));
+            if (!med.isActive()) {
+                throw new BadRequestException("Thuốc " + med.getName() + " hiện đã ngừng sử dụng, không thể kê đơn");
+            }
+            int qty = Math.max(1, itemReq.getQuantity());
+            requestedQtyByMed.merge(med.getId(), qty, Integer::sum);
+        }
+
+        java.time.LocalDate today = java.time.LocalDate.now();
+        for (java.util.Map.Entry<Long, Integer> entry : requestedQtyByMed.entrySet()) {
+            Medication med = medCache.get(entry.getKey());
+            int requestedQty = entry.getValue();
+            int availableTotal = drugInventoryRepository.findAvailableByMedicationOrderByExpiry(med).stream()
+                    .filter(inv -> inv.getStockQuantity() != null && inv.getStockQuantity() > 0)
+                    .filter(inv -> inv.getExpiryDate() == null || !inv.getExpiryDate().isBefore(today))
+                    .mapToInt(DrugInventory::getStockQuantity)
+                    .sum();
+            if (availableTotal <= 0) {
+                throw new BadRequestException("Thuốc " + med.getName() + " hiện đã HẾT HÀNG trong kho, không thể kê đơn hoặc bán.");
+            }
+            if (availableTotal < requestedQty) {
+                String unit = (med.getUnit() != null && !med.getUnit().isBlank()) ? med.getUnit() : "đơn vị";
+                throw new BadRequestException("Kho chỉ còn " + availableTotal + " " + unit + " thuốc " + med.getName()
+                        + " còn hạn sử dụng (đang kê " + requestedQty + "). Vui lòng điều chỉnh số lượng hoặc đổi thuốc khác.");
+            }
+        }
 
         // Reuse existing ACTIVE (un-dispensed) prescription on this examination if present
         Optional<Prescription> existingActive = prescriptionRepository.findByExamination(exam).stream()

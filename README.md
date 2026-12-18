@@ -1,6 +1,6 @@
 # 🏥 Hệ Thống Điều Phối Khám Chữa Bệnh Ngoại Trú – MediCare (Hospital Flow)
 
-Hệ thống thông tin bệnh viện thu nhỏ (**Mini HIS / EMR / Queue Management**) hỗ trợ toàn trình nghiệp vụ khám chữa bệnh ngoại trú: từ **Đặt lịch khám có mã QR & Thanh toán động VietQR NAPAS 247**, **Tiếp nhận – Phân loại sinh hiệu lâm sàng (Triage)**, **Điều phối hàng đợi ưu tiên đa trọng số**, **Khám bệnh & Cảnh báo tương tác thuốc / dị ứng**, **Trả kết quả xét nghiệm kèm phim chụp (Mini RIS/PACS)**, đến **Tự động quyết toán viện phí BHYT** và **Cấp phát thuốc kho Dược theo chuẩn FEFO**.
+Hệ thống thông tin bệnh viện thu nhỏ (**Mini HIS / EMR / Queue Management**) hỗ trợ toàn trình nghiệp vụ khám chữa bệnh ngoại trú: từ **Đặt lịch khám có mã QR & Thanh toán động VietQR NAPAS 247**, **Tiếp nhận – Phân loại sinh hiệu lâm sàng (Triage)**, **Điều phối hàng đợi ưu tiên đa trọng số**, **Khám bệnh & Cảnh báo tương tác thuốc / dị ứng**, **Trả kết quả xét nghiệm cận lâm sàng**, đến **Tự động quyết toán viện phí BHYT có đối soát thu ngân** và **Cấp phát thuốc kho Dược theo chuẩn FEFO**.
 
 ---
 
@@ -13,7 +13,7 @@ Hệ thống thông tin bệnh viện thu nhỏ (**Mini HIS / EMR / Queue Manage
 | **Cơ sở dữ liệu** | Microsoft SQL Server (quản trị qua SSMS / Azure Data Studio; hỗ trợ H2 In-Memory cho Unit Test độc lập) |
 | **Frontend Web** | React 18, Vite 5 (Code-splitting & `React.lazy`), Zustand, Axios, Tailwind CSS, Recharts, Lucide Icons, `qrcode.react` |
 | **Mobile App (Bệnh nhân)** | Flutter 3.44, Dart 3.12, Provider, Material 3, `qr_flutter`, `shared_preferences`, `intl`, `http` |
-| **Kiểm thử tự động** | JUnit 5, Mockito, AssertJ (`18` kịch bản kiểm thử đơn vị cho các Service trọng yếu & bảo mật) |
+| **Kiểm thử tự động** | JUnit 5, Mockito, AssertJ (`30` kịch bản kiểm thử đơn vị cho nghiệp vụ trọng yếu, tồn kho, phân quyền & bảo mật) |
 
 ---
 
@@ -30,8 +30,8 @@ Hệ thống thông tin bệnh viện thu nhỏ (**Mini HIS / EMR / Queue Manage
 3. **Bàn Khám Bác sĩ (`DOCTOR`)**:
    - Gọi số thông minh lên Bảng điện tử TV ngoài hành lang (`/queue-display`), khám lâm sàng ICD-10, chỉ định cận lâm sàng và hẹn tái khám.
    - **Hệ thống Cảnh báo An toàn Dược lâm sàng**: Tự động phát hiện **Dị ứng chéo thuốc** từ tiền sử bệnh nhân, **Tương tác thuốc nghiêm trọng** (`CRITICAL`/`WARNING`) và **Trùng lặp hoạt chất** ngay khi kê đơn, in Đơn thuốc chuẩn Bộ Y tế.
-4. **Phòng Xét nghiệm & Chẩn đoán hình ảnh (`LAB_TECHNICIAN`)**:
-   - Tiếp nhận mẫu, nhập chỉ số xét nghiệm, cảnh báo kết quả bất thường, tải lên ảnh phim chụp X-quang / Siêu âm / PDF kết quả và tự động đẩy bệnh nhân quay lại hàng đợi ưu tiên (`-R`) gặp Bác sĩ.
+4. **Phòng Xét nghiệm Cận lâm sàng (`LAB_TECHNICIAN`)**:
+   - Tiếp nhận mẫu, nhập chỉ số xét nghiệm, cảnh báo kết quả bất thường và tự động đẩy bệnh nhân quay lại hàng đợi ưu tiên (`-R`) gặp Bác sĩ.
 5. **Quản trị Hệ thống (`ADMIN`)**:
    - Bảng điều khiển thống kê thời gian thực (doanh thu, lượt khám, thời gian chờ trung bình), quản lý Người dùng & Phân quyền, Chuyên khoa, Danh mục Thuốc, Danh mục Xét nghiệm, Kho dược và Cấu hình thuật toán hàng đợi (`PRIORITY` / `FIFO`).
 6. **Phân hệ Trí tuệ Nhân tạo Kaggle (`AI/`)**:

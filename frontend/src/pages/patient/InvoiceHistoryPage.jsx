@@ -38,6 +38,7 @@ const InvoiceHistoryPage = () => {
   const getStatusBadge = (status) => {
     switch (status) {
       case 'UNPAID': return <span className="bg-rose-100 text-rose-700 px-3 py-1 rounded-full text-xs font-bold border border-rose-200">CHƯA THANH TOÁN</span>;
+      case 'PENDING_CONFIRMATION': return <span className="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-bold border border-blue-200">CHỜ THU NGÂN ĐỐI SOÁT</span>;
       case 'PARTIAL': return <span className="bg-amber-100 text-amber-700 px-3 py-1 rounded-full text-xs font-bold border border-amber-200">TRẢ MỘT PHẦN</span>;
       case 'PAID': return <span className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold border border-emerald-200">ĐÃ THANH TOÁN</span>;
       case 'CANCELLED': return <span className="bg-slate-100 text-slate-700 px-3 py-1 rounded-full text-xs font-bold border border-slate-200">ĐÃ HỦY</span>;
@@ -58,7 +59,7 @@ const InvoiceHistoryPage = () => {
         paymentMethod: 'TRANSFER',
         amount: qrModalInvoice.remainingAmount || qrModalInvoice.totalAmount
       });
-      toast.success('Xác nhận thanh toán thành công!');
+      toast.success('Đã gửi thông báo chuyển khoản VietQR! Thu ngân sẽ đối soát và xác nhận biên lai.');
       setQrModalInvoice(null);
       await fetchInvoices();
     } catch (err) {
@@ -168,6 +169,10 @@ const InvoiceHistoryPage = () => {
                         >
                           <Printer size={15} /> In Biên Lai Điện Tử
                         </button>
+                      ) : invoice.status === 'PENDING_CONFIRMATION' ? (
+                        <div className="px-4 py-2 bg-blue-50 text-blue-700 border border-blue-200 font-bold rounded-xl text-xs flex items-center gap-1.5">
+                          <ShieldCheck size={15} /> Đã gửi xác nhận QR — Chờ thu ngân duyệt
+                        </div>
                       ) : (
                         <button
                           type="button"

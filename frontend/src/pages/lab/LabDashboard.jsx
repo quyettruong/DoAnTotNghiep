@@ -46,12 +46,12 @@ const LabDashboard = () => {
   const abnormal = orders.filter(o => o.isAbnormal).length;
 
   const pieData = [
-    { name: 'Chờ lấy mẫu', value: pending },
-    { name: 'Đang phân tích', value: processing },
-    { name: 'Đã trả kết quả', value: completed }
+    { name: 'Chờ lấy mẫu', value: pending, color: '#f59e0b' },
+    { name: 'Đang phân tích', value: processing, color: '#3b82f6' },
+    { name: 'Đã trả kết quả', value: completed, color: '#10b981' }
   ];
-  const hasAny = pending + processing + completed > 0;
-  const COLORS = ['#f59e0b', '#3b82f6', '#10b981'];
+  const activePieData = pieData.filter(d => d.value > 0);
+  const hasAny = activePieData.length > 0;
 
   const recentOrders = [...orders]
     .sort((a, b) => new Date(b.orderedAt || 0) - new Date(a.orderedAt || 0))
@@ -80,7 +80,7 @@ const LabDashboard = () => {
             <span>Xử Lý Phiếu Xét Nghiệm</span>
           </Link>
           <button
-            onClick={fetchLabSummary}
+            onClick={() => fetchLabSummary(false)}
             disabled={loading}
             className="p-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white transition-colors"
             title="Làm mới"
@@ -147,7 +147,7 @@ const LabDashboard = () => {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={pieData.filter(d => d.value > 0)}
+                    data={activePieData}
                     cx="50%"
                     cy="50%"
                     innerRadius={60}
@@ -155,8 +155,8 @@ const LabDashboard = () => {
                     paddingAngle={4}
                     dataKey="value"
                   >
-                    {pieData.filter(d => d.value > 0).map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    {activePieData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
                   </Pie>
                   <Tooltip contentStyle={{ borderRadius: '14px', border: '1px solid #e2e8f0' }} />

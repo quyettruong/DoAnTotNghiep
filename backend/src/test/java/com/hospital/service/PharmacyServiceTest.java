@@ -140,4 +140,24 @@ class PharmacyServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Không đủ tồn kho");
     }
+
+    @Test
+    @DisplayName("4. Chặn xuất thuốc khi lô tồn kho đã hết hạn sử dụng")
+    void testDispensePrescription_RejectsExpiredStock() {
+        DrugInventory expiredLot = DrugInventory.builder()
+                .id(3L)
+                .medication(amox)
+                .lotNumber("LOT-EXPIRED")
+                .expiryDate(LocalDate.now().minusDays(2))
+                .stockQuantity(100)
+                .build();
+
+        when(prescriptionRepository.findById(99L)).thenReturn(Optional.of(activePrescription));
+        when(prescriptionItemRepository.findByPrescription(activePrescription)).thenReturn(List.of(item));
+        when(drugInventoryRepository.findAvailableByMedicationOrderByExpiry(amox)).thenReturn(List.of(expiredLot));
+
+        assertThatThrownBy(() -> pharmacyService.dispensePrescription(99L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Không đủ tồn kho");
+    }
 }

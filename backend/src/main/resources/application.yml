@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
   compression:
     enabled: true
     mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json
@@ -16,8 +16,8 @@ spring:
     username: ${DB_USERNAME:hospital_user}
     password: ${DB_PASSWORD:Hospital@123}
     hikari:
-      maximum-pool-size: 15
-      minimum-idle: 5
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
       idle-timeout: 300000
       max-lifetime: 1800000
       connection-timeout: 20000
@@ -28,7 +28,7 @@ spring:
     properties:
       hibernate:
         format_sql: false
-        dialect: org.hibernate.dialect.SQLServerDialect
+        dialect: ${DB_DIALECT:org.hibernate.dialect.SQLServerDialect}
         use_nationalized_character_data: true
         default_batch_fetch_size: 30
         jdbc:
@@ -49,7 +49,10 @@ app:
     service-url: ${AI_SERVICE_URL:http://127.0.0.1:8000}
     internal-key: ${AI_INTERNAL_API_KEY:}
   cors:
-    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:*,https://*.trycloudflare.com}
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://10.0.2.2:*,https://*.trycloudflare.com,https://*.onrender.com}
+  security:
+    trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
+    swagger-public: ${SWAGGER_PUBLIC:true}
 
 springdoc:
   api-docs:

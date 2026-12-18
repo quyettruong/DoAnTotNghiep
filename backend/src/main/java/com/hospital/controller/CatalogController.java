@@ -1,8 +1,10 @@
 package com.hospital.controller;
 
 import com.hospital.dto.*;
+import com.hospital.entity.DrugInventory;
 import com.hospital.entity.LabTest;
 import com.hospital.entity.Medication;
+import com.hospital.repository.DrugInventoryRepository;
 import com.hospital.repository.LabTestRepository;
 import com.hospital.repository.MedicationRepository;
 import io.swagger.v3.oas.annotations.Operation;
@@ -10,6 +12,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +27,7 @@ public class CatalogController {
 
     private final LabTestRepository labTestRepository;
     private final MedicationRepository medicationRepository;
+    private final DrugInventoryRepository drugInventoryRepository;
 
     @GetMapping("/lab-tests")
     @Operation(summary = "Get all active lab tests")
@@ -60,6 +64,7 @@ public class CatalogController {
     }
 
     @PostMapping("/medications")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Create medication (Admin)")
     public ResponseEntity<ApiResponse<MedicationResponse>> createMedication(@RequestBody java.util.Map<String, String> body) {
         String code = body.get("code");
@@ -88,6 +93,7 @@ public class CatalogController {
     }
 
     @PutMapping("/medications/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update medication (Admin)")
     public ResponseEntity<ApiResponse<MedicationResponse>> updateMedication(
             @PathVariable Long id,
@@ -126,6 +132,7 @@ public class CatalogController {
     }
 
     @DeleteMapping("/medications/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Delete / Deactivate medication (Admin)")
     public ResponseEntity<ApiResponse<String>> deleteMedication(@PathVariable Long id) {
         Medication med = medicationRepository.findById(id)
@@ -136,6 +143,7 @@ public class CatalogController {
     }
 
     @PostMapping("/lab-tests")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Create lab test (Admin)")
     public ResponseEntity<ApiResponse<LabTestResponse>> createLabTest(@RequestBody java.util.Map<String, Object> body) {
         String code = body.get("code") != null ? body.get("code").toString() : null;
@@ -155,6 +163,9 @@ public class CatalogController {
                 price = Double.parseDouble(body.get("price").toString());
             } catch (Exception ignored) {}
         }
+        if (price != null && price < 0) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Giá xét nghiệm không được âm."));
+        }
 
         LabTest test = LabTest.builder()
                 .code(code)
@@ -171,6 +182,7 @@ public class CatalogController {
     }
 
     @PutMapping("/lab-tests/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update lab test (Admin)")
     public ResponseEntity<ApiResponse<LabTestResponse>> updateLabTest(
             @PathVariable Long id,
@@ -195,7 +207,11 @@ public class CatalogController {
         }
         if (body.containsKey("price") && body.get("price") != null) {
             try {
-                test.setPrice(Double.parseDouble(body.get("price").toString()));
+                double parsedPrice = Double.parseDouble(body.get("price").toString());
+                if (parsedPrice < 0) {
+                    return ResponseEntity.badRequest().body(ApiResponse.error("Giá xét nghiệm không được âm."));
+                }
+                test.setPrice(parsedPrice);
             } catch (Exception ignored) {}
         }
         if (body.containsKey("code") && body.get("code") != null && !body.get("code").toString().trim().isEmpty()) {
@@ -211,6 +227,7 @@ public class CatalogController {
     }
 
     @DeleteMapping("/lab-tests/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Delete / Deactivate lab test (Admin)")
     public ResponseEntity<ApiResponse<String>> deleteLabTest(@PathVariable Long id) {
         LabTest test = labTestRepository.findById(id)
@@ -235,6 +252,19 @@ public class CatalogController {
     }
     
     private MedicationResponse mapMed(Medication m) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<DrugInventory> lots = drugInventoryRepository.findByMedication(m);
+        int availableStock = lots.stream()
+                .filter(inv -> inv.getStockQuantity() != null && inv.getStockQuantity() > 0)
+                .filter(inv -> inv.getExpiryDate() == null || !inv.getExpiryDate().isBefore(today))
+                .mapToInt(DrugInventory::getStockQuantity)
+                .sum();
+        Double sellingPrice = lots.stream()
+                .filter(inv -> inv.getSellingPrice() != null && inv.getSellingPrice() > 0)
+                .map(DrugInventory::getSellingPrice)
+                .findFirst()
+                .orElse(0.0);
+
         return MedicationResponse.builder()
                 .id(m.getId())
                 .code(m.getCode())
@@ -245,6 +275,8 @@ public class CatalogController {
                 .unit(m.getUnit())
                 .manufacturer(m.getManufacturer())
                 .active(m.isActive())
+                .availableStock(availableStock)
+                .sellingPrice(sellingPrice)
                 .build();
     }
 }

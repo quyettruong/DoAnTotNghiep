@@ -223,21 +223,19 @@ const LabTestCatalogPage = () => {
 
   const handleCategoryChange = (cat) => {
     setActiveCategory(cat);
-    setSearchTerm('');
-    if (cat !== 'ALL') {
-      fetchByCategory(cat);
-    }
   };
 
   const displayed = useMemo(() => {
-    const source = activeCategory === 'ALL' ? allTests : categoryTests;
+    const source = activeCategory === 'ALL'
+      ? allTests
+      : allTests.filter(t => t.category === activeCategory);
     const term = searchTerm.toLowerCase().trim();
     if (!term) return source;
     return source.filter(t =>
       (t.name || '').toLowerCase().includes(term) ||
       (t.code || '').toLowerCase().includes(term)
     );
-  }, [allTests, categoryTests, activeCategory, searchTerm]);
+  }, [allTests, activeCategory, searchTerm]);
 
   const handleOpenAdd = () => {
     setEditingTest(null);
@@ -349,14 +347,14 @@ const LabTestCatalogPage = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-900 text-white">
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Mã KT</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Tên kỹ thuật / Xét nghiệm</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Nhóm</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider hidden md:table-cell">Khoảng tham chiếu</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider hidden lg:table-cell">Đơn vị</th>
-                    <th className="text-right px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Đơn giá</th>
-                    <th className="text-right px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Thao tác</th>
+                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Mã KT</th>
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Tên kỹ thuật / Xét nghiệm</th>
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Nhóm</th>
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider hidden md:table-cell">Khoảng tham chiếu</th>
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider hidden lg:table-cell">Đơn vị</th>
+                    <th className="text-right px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Đơn giá</th>
+                    <th className="text-right px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

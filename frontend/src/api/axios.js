@@ -1,5 +1,14 @@
 import axios from 'axios';
 
+const resolveApiBaseUrl = () => {
+  const raw = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return `https://${raw}`;
+};
+
+const API_BASE_URL = resolveApiBaseUrl();
+
 const attachToken = (config) => {
   const token = localStorage.getItem('token');
   if (token) {
@@ -21,11 +30,13 @@ const handleResponseError = (error) => {
 };
 
 const api = axios.create({
-  baseURL: '',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+axios.defaults.baseURL = API_BASE_URL;
 
 api.interceptors.request.use(
   attachToken,

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { toast } from 'react-hot-toast';
 import {
@@ -11,7 +12,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit,
-  Trash2
+  Trash2,
+  RefreshCw,
+  Package
 } from 'lucide-react';
 
 const DOSAGE_FORM_STYLES = {
@@ -194,6 +197,7 @@ const MedicationCatalogPage = () => {
   const [page, setPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
   const [editingMed, setEditingMed] = useState(null);
+  const [stockFilter, setStockFilter] = useState('ALL'); // ALL, IN_STOCK, OUT_OF_STOCK
   const debounceRef = useRef(null);
 
   useEffect(() => {
@@ -250,8 +254,16 @@ const MedicationCatalogPage = () => {
     }
   };
 
-  const totalPages = Math.max(1, Math.ceil(medications.length / PAGE_SIZE));
-  const paged = medications.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const filteredMeds = medications.filter(m => {
+    const stock = m.availableStock ?? 0;
+    if (stockFilter === 'OUT_OF_STOCK') return stock <= 0;
+    if (stockFilter === 'IN_STOCK') return stock > 0;
+    return true;
+  });
+
+  const outOfStockCount = medications.filter(m => (m.availableStock ?? 0) <= 0).length;
+  const totalPages = Math.max(1, Math.ceil(filteredMeds.length / PAGE_SIZE));
+  const paged = filteredMeds.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="space-y-6 pb-8">
@@ -263,34 +275,68 @@ const MedicationCatalogPage = () => {
           </div>
           <div>
             <h1 className="text-2xl font-black text-slate-900 tracking-tight">Danh mục Thuốc & Dược phẩm</h1>
-            <p className="text-sm text-slate-500">Quản lý biệt dược, hoạt chất gốc và dữ liệu cảnh báo an toàn dược lâm sàng</p>
+            <p className="text-sm text-slate-500">Quản lý biệt dược, hoạt chất, tồn kho khả dụng và giá bán niêm yết</p>
           </div>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold rounded-xl transition shadow-xs self-start sm:self-auto"
-        >
-          <Plus size={16} />
-          Thêm thuốc mới
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => fetchMedications(debouncedSearch)}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition shadow-2xs"
+          >
+            <RefreshCw size={15} className={loading ? 'animate-spin text-teal-600' : ''} />
+            Làm mới
+          </button>
+          <Link
+            to="/admin/inventory"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-teal-50 border border-teal-200 hover:bg-teal-100 text-teal-700 text-xs font-bold rounded-xl transition"
+          >
+            <Package size={15} />
+            Nhập kho lô thuốc
+          </Link>
+          <button
+            onClick={handleOpenAdd}
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold rounded-xl transition shadow-xs"
+          >
+            <Plus size={16} />
+            Thêm thuốc mới
+          </button>
+        </div>
       </div>
 
-      {/* Toolbar & Stats */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative flex-1">
+      {/* Toolbar & Stock Filter */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {[
+            { key: 'ALL', label: 'Tất cả', count: medications.length },
+            { key: 'IN_STOCK', label: 'Còn hàng', count: medications.length - outOfStockCount },
+            { key: 'OUT_OF_STOCK', label: 'Hết hàng', count: outOfStockCount },
+          ].map(item => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => { setStockFilter(item.key); setPage(1); }}
+              className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition border ${
+                stockFilter === item.key
+                  ? (item.key === 'OUT_OF_STOCK' ? 'bg-rose-600 text-white border-rose-600' : 'bg-teal-600 text-white border-teal-600')
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {item.label} ({item.count})
+            </button>
+          ))}
+        </div>
+        <div className="relative flex-1 max-w-md">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Tìm kiếm theo mã thuốc, tên biệt dược hoặc hoạt chất..."
+            placeholder="Tìm theo mã thuốc, tên biệt dược hoặc hoạt chất..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white shadow-2xs"
           />
         </div>
-        <span className="text-xs font-semibold text-slate-500 shrink-0">
-          Tổng <strong className="text-slate-900">{medications.length}</strong> dược phẩm đang lưu hành
-          {debouncedSearch && <span className="text-teal-700"> · Từ khóa "{debouncedSearch}"</span>}
-        </span>
       </div>
 
       {/* Table */}
@@ -313,44 +359,66 @@ const MedicationCatalogPage = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-900 text-white">
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Mã thuốc</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Tên biệt dược</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider hidden lg:table-cell">Hoạt chất (Generic)</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Dạng bào chế</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider hidden md:table-cell">Hàm lượng</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider hidden xl:table-cell">Hãng SX</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider hidden md:table-cell">Đơn vị</th>
-                    <th className="text-right px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Thao tác</th>
+                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Mã thuốc</th>
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Tên biệt dược</th>
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider hidden lg:table-cell">Hoạt chất</th>
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Dạng / Hàm lượng</th>
+                    <th className="text-center px-4 py-3.5 font-black text-[11px] uppercase tracking-wider">Tồn kho còn hạn</th>
+                    <th className="text-right px-4 py-3.5 font-black text-[11px] uppercase tracking-wider hidden md:table-cell">Giá bán</th>
+                    <th className="text-right px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {paged.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="text-center py-12 text-slate-400">
-                        {debouncedSearch ? 'Không tìm thấy dược phẩm nào phù hợp.' : 'Danh mục thuốc hiện đang trống.'}
+                      <td colSpan={7} className="text-center py-12 text-slate-400">
+                        {debouncedSearch || stockFilter !== 'ALL' ? 'Không tìm thấy dược phẩm nào phù hợp.' : 'Danh mục thuốc hiện đang trống.'}
                       </td>
                     </tr>
                   ) : (
-                    paged.map((med, idx) => (
-                      <tr key={med.id || idx} className="hover:bg-teal-50/30 transition">
+                    paged.map((med, idx) => {
+                      const stock = med.availableStock ?? 0;
+                      const isOut = stock <= 0;
+                      const isLow = stock > 0 && stock <= 50;
+                      return (
+                      <tr key={med.id || idx} className={`hover:bg-teal-50/30 transition ${isOut ? 'bg-rose-50/20' : ''}`}>
                         <td className="px-5 py-3.5">
                           <span className="font-mono text-xs bg-teal-50 text-teal-800 border border-teal-200/70 px-2 py-0.5 rounded-lg font-bold">
                             {med.code || '—'}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 font-semibold text-slate-800 max-w-[200px] truncate">{med.name || '—'}</td>
+                        <td className="px-5 py-3.5">
+                          <div className="font-bold text-slate-900 max-w-[210px] truncate">{med.name || '—'}</div>
+                          {med.manufacturer && <div className="text-[11px] text-slate-400 truncate max-w-[200px]">{med.manufacturer}</div>}
+                        </td>
                         <td className="px-5 py-3.5 text-slate-600 hidden lg:table-cell max-w-[180px] truncate">
                           {med.genericName || <span className="italic text-slate-300">—</span>}
                         </td>
                         <td className="px-5 py-3.5">
-                          <DosageBadge form={med.dosageForm} />
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <DosageBadge form={med.dosageForm} />
+                            {med.strength && <span className="text-xs text-slate-500 font-medium">{med.strength}</span>}
+                          </div>
                         </td>
-                        <td className="px-5 py-3.5 text-slate-600 hidden md:table-cell">{med.strength || '—'}</td>
-                        <td className="px-5 py-3.5 text-slate-500 hidden xl:table-cell max-w-[140px] truncate">
-                          {med.manufacturer || <span className="text-slate-300">—</span>}
+                        <td className="px-4 py-3.5 text-center">
+                          {isOut ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-100 text-rose-700 border border-rose-200">
+                              Hết hàng (0)
+                            </span>
+                          ) : isLow ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              Sắp hết: {stock} {med.unit || ''}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {stock} {med.unit || ''}
+                            </span>
+                          )}
                         </td>
-                        <td className="px-5 py-3.5 text-slate-600 hidden md:table-cell">{med.unit || '—'}</td>
+                        <td className="px-4 py-3.5 text-right font-bold text-teal-700 hidden md:table-cell">
+                          {med.sellingPrice > 0 ? `${Number(med.sellingPrice).toLocaleString('vi-VN')} đ` : '—'}
+                        </td>
                         <td className="px-5 py-3.5 text-right">
                           <div className="inline-flex items-center gap-1.5">
                             <button
@@ -372,7 +440,8 @@ const MedicationCatalogPage = () => {
                           </div>
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>

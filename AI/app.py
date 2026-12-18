@@ -1,5 +1,6 @@
 """FastAPI microservice serving MediCare Kaggle-trained ML models."""
 
+import hmac
 import json
 import os
 from typing import List, Optional
@@ -42,6 +43,10 @@ AI_CORS_ORIGINS = [
     if origin.strip()
 ]
 AI_INTERNAL_API_KEY = os.environ.get("AI_INTERNAL_API_KEY", "").strip()
+AI_REQUIRE_INTERNAL_KEY = (
+    os.environ.get("AI_REQUIRE_INTERNAL_KEY", "").strip().lower() in ("1", "true", "yes")
+    or os.environ.get("APP_ENV", "").strip().lower() == "production"
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -52,9 +57,17 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-Internal-Key"],
 )
 
+
 def verify_internal_key(x_internal_key: Optional[str]):
-    if AI_INTERNAL_API_KEY and (not x_internal_key or x_internal_key.strip() != AI_INTERNAL_API_KEY):
-        raise HTTPException(status_code=403, detail="Unauthorized internal AI request")
+    if AI_REQUIRE_INTERNAL_KEY and not AI_INTERNAL_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="AI_INTERNAL_API_KEY must be configured in production mode",
+        )
+    if AI_INTERNAL_API_KEY:
+        provided = (x_internal_key or "").strip()
+        if not provided or not hmac.compare_digest(provided, AI_INTERNAL_API_KEY):
+            raise HTTPException(status_code=403, detail="Unauthorized internal AI request")
 
 DEPT_INFO = {
     "NOI": ("Khoa Nội Tổng Quát", "R101 - R102"),

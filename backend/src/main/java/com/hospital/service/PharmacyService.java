@@ -71,7 +71,11 @@ public class PharmacyService {
             if (medication == null) continue;
             int requiredQty = Math.max(1, item.getQuantity());
 
-            List<DrugInventory> inventoryList = drugInventoryRepository.findAvailableByMedicationOrderByExpiry(medication);
+            LocalDate today = LocalDate.now();
+            List<DrugInventory> inventoryList = drugInventoryRepository.findAvailableByMedicationOrderByExpiry(medication).stream()
+                    .filter(inv -> inv.getStockQuantity() != null && inv.getStockQuantity() > 0)
+                    .filter(inv -> inv.getExpiryDate() == null || !inv.getExpiryDate().isBefore(today))
+                    .collect(Collectors.toList());
             int availableTotal = inventoryList.stream()
                     .mapToInt(inv -> inv.getStockQuantity() != null ? inv.getStockQuantity() : 0)
                     .sum();
@@ -148,6 +152,28 @@ public class PharmacyService {
         return mapToResponse(drugInventoryRepository.save(inventory));
     }
 
+    @Transactional
+    public DrugInventoryResponse updateInventoryLot(Long id, Integer stockQuantity, Double sellingPrice, LocalDate expiryDate) {
+        DrugInventory inv = drugInventoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lô thuốc #" + id));
+        if (stockQuantity != null) {
+            if (stockQuantity < 0) {
+                throw new BadRequestException("Số lượng tồn kho không được âm");
+            }
+            inv.setStockQuantity(stockQuantity);
+        }
+        if (sellingPrice != null) {
+            if (sellingPrice < 0) {
+                throw new BadRequestException("Giá bán không được âm");
+            }
+            inv.setSellingPrice(sellingPrice);
+        }
+        if (expiryDate != null) {
+            inv.setExpiryDate(expiryDate);
+        }
+        return mapToResponse(drugInventoryRepository.save(inv));
+    }
+
     public Integer getTotalStock(Long medicationId) {
         Medication medication = medicationRepository.findById(medicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Medication not found"));
@@ -155,7 +181,10 @@ public class PharmacyService {
     }
 
     private Integer getTotalAvailableNonExpiredStock(Medication medication) {
+        LocalDate today = LocalDate.now();
         return drugInventoryRepository.findAvailableByMedicationOrderByExpiry(medication).stream()
+                .filter(inv -> inv.getStockQuantity() != null && inv.getStockQuantity() > 0)
+                .filter(inv -> inv.getExpiryDate() == null || !inv.getExpiryDate().isBefore(today))
                 .mapToInt(inv -> inv.getStockQuantity() != null ? inv.getStockQuantity() : 0)
                 .sum();
     }
@@ -236,12 +265,21 @@ public class PharmacyService {
             res.setDosageForm(inv.getMedication().getDosageForm());
             res.setStrength(inv.getMedication().getStrength());
         }
+        int qty = inv.getStockQuantity() != null ? inv.getStockQuantity() : 0;
+        int reorder = inv.getReorderLevel() != null ? inv.getReorderLevel() : 50;
+        LocalDate today = LocalDate.now();
+        boolean expired = inv.getExpiryDate() != null && inv.getExpiryDate().isBefore(today);
+        boolean expiringSoon = !expired && inv.getExpiryDate() != null && inv.getExpiryDate().isBefore(today.plusDays(30));
+
         res.setLotNumber(inv.getLotNumber());
         res.setExpiryDate(inv.getExpiryDate());
-        res.setStockQuantity(inv.getStockQuantity());
-        res.setReorderLevel(inv.getReorderLevel());
-        res.setIsLowStock(inv.getStockQuantity() <= inv.getReorderLevel());
-        res.setIsExpiringSoon(inv.getExpiryDate() != null && inv.getExpiryDate().isBefore(LocalDate.now().plusDays(30)));
+        res.setStockQuantity(qty);
+        res.setReorderLevel(reorder);
+        res.setIsOutOfStock(qty <= 0);
+        res.setIsLowStock(qty > 0 && qty <= reorder);
+        res.setIsExpired(expired);
+        res.setIsExpiringSoon(expiringSoon);
+        res.setCostPrice(inv.getCostPrice());
         res.setSellingPrice(inv.getSellingPrice());
         return res;
     }

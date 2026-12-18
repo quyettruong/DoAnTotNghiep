@@ -42,6 +42,11 @@ public class DrugInventory {
     @Column(nullable = false)
     private Double sellingPrice;
 
+    @Version
+    @Column(nullable = false)
+    @Builder.Default
+    private Long version = 0L;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

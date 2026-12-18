@@ -127,8 +127,7 @@ const AnalyticsPage = () => {
             };
           });
           setDepartmentTableData(normalized);
-          const nonZero = normalized.filter(d => d.value > 0);
-          setDepartmentData(nonZero.length > 0 ? nonZero : normalized.map(d => ({ ...d, value: 1 })));
+          setDepartmentData(normalized.filter(d => d.value > 0));
         }
       }
     } catch (error) {

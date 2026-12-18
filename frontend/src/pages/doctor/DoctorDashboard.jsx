@@ -100,6 +100,7 @@ const DoctorDashboard = () => {
       const res = await api.post('/api/queues/call-next');
       const ticket = res?.data || res;
       if (ticket && ticket.id) {
+        try { await api.post(`/api/queues/${ticket.id}/start-exam`); } catch (_) {}
         toast.success(`Đã gọi bệnh nhân: ${ticket.patientName} (STT: ${ticket.queueNumber})`);
         navigate(`/doctor/examination/${ticket.id}`);
       } else {
@@ -351,7 +352,7 @@ const DoctorDashboard = () => {
                 <BarChart data={hourlyDistribution} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="hour" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
+                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} />
                   <Tooltip 
                     cursor={{ fill: '#f8fafc' }}
                     contentStyle={{ borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}

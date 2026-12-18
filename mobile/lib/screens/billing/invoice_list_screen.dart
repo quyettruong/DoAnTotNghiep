@@ -168,7 +168,7 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                               if (mounted) {
                                 messenger.showSnackBar(
                                   const SnackBar(
-                                    content: Text('Thanh toán viện phí thành công!'),
+                                    content: Text('Đã gửi thông báo chuyển khoản VietQR — chờ thu ngân đối soát!'),
                                     backgroundColor: AppTheme.success,
                                   ),
                                 );
@@ -307,6 +307,7 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                       itemBuilder: (ctx, idx) {
                         final inv = _invoices[idx];
                         final isPaid = inv.status == 'PAID';
+                        final isPendingConfirm = inv.status == 'PENDING_CONFIRMATION';
 
                         return Card(
                           child: Padding(
@@ -324,18 +325,34 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: isPaid ? Colors.green.shade50 : const Color(0xFFFFF1F2),
+                                        color: isPaid
+                                            ? Colors.green.shade50
+                                            : isPendingConfirm
+                                                ? Colors.blue.shade50
+                                                : const Color(0xFFFFF1F2),
                                         borderRadius: BorderRadius.circular(12),
                                         border: Border.all(
-                                          color: isPaid ? Colors.green.shade200 : const Color(0xFFFECDD3),
+                                          color: isPaid
+                                              ? Colors.green.shade200
+                                              : isPendingConfirm
+                                                  ? Colors.blue.shade200
+                                                  : const Color(0xFFFECDD3),
                                         ),
                                       ),
                                       child: Text(
-                                        isPaid ? 'ĐÃ THANH TOÁN' : 'CHƯA THANH TOÁN',
+                                        isPaid
+                                            ? 'ĐÃ THANH TOÁN'
+                                            : isPendingConfirm
+                                                ? 'CHỜ ĐỐI SOÁT'
+                                                : 'CHƯA THANH TOÁN',
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w900,
-                                          color: isPaid ? Colors.green.shade800 : const Color(0xFF9F1239),
+                                          color: isPaid
+                                              ? Colors.green.shade800
+                                              : isPendingConfirm
+                                                  ? Colors.blue.shade800
+                                                  : const Color(0xFF9F1239),
                                         ),
                                       ),
                                     ),
@@ -365,7 +382,7 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                                 const SizedBox(height: 12),
 
                                 // Pay Button if unpaid
-                                if (!isPaid)
+                                if (!isPaid && !isPendingConfirm)
                                   ElevatedButton.icon(
                                     onPressed: () => _showVietQrModal(inv),
                                     icon: const Icon(Icons.qr_code_rounded, size: 18),
@@ -373,6 +390,24 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: AppTheme.primary,
                                       padding: const EdgeInsets.symmetric(vertical: 12),
+                                    ),
+                                  )
+                                else if (isPendingConfirm)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.blue.shade50,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: Colors.blue.shade200),
+                                    ),
+                                    child: Text(
+                                      'Đã gửi thông báo chuyển khoản VietQR — chờ thu ngân đối soát',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.blue.shade800,
+                                      ),
                                     ),
                                   ),
                               ],

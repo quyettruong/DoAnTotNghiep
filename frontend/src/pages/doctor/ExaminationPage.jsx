@@ -20,6 +20,11 @@ const COMMON_ICD = [
   'Viêm dạ dày tá tràng (K29)',
   'Rối loạn tiền đình (H81)'
 ];
+const QUICK_PRESC_TEMPLATES = [
+  { label: 'Sáng 1 · Tối 1 sau ăn', dosage: '1 viên', frequency: '2 lần/ngày', duration: '5 ngày', quantity: '10', instruction: 'Uống sáng 1 viên, tối 1 viên sau ăn' },
+  { label: 'Ngày 3 lần sau ăn', dosage: '1 viên', frequency: '3 lần/ngày', duration: '5 ngày', quantity: '15', instruction: 'Uống 1 viên/lần, ngày 3 lần sau ăn' },
+  { label: 'Khi sốt > 38.5°C', dosage: '1 viên', frequency: 'Khi cần', duration: '5 ngày', quantity: '10', instruction: 'Uống 1 viên khi sốt > 38.5°C, cách nhau ít nhất 4-6 giờ' },
+];
 
 const ExaminationPage = () => {
   const { ticketId } = useParams();
@@ -38,6 +43,7 @@ const ExaminationPage = () => {
   // Catalogs
   const [labTests, setLabTests] = useState([]);
   const [medications, setMedications] = useState([]);
+  const [medSearch, setMedSearch] = useState('');
   
   // Data lists
   const [orders, setOrders] = useState([]);
@@ -320,6 +326,19 @@ const ExaminationPage = () => {
 
     const selectedMed = medications.find(m => m.id == prescForm.medicationId);
     const medName = selectedMed?.name || prescForm.medicationId;
+    const availableStock = selectedMed?.availableStock ?? 0;
+    const reqQty = Math.max(1, parseInt(prescForm.quantity, 10) || 1);
+    const alreadyInRx = prescriptions
+      .filter(p => Number(p.medicationId) === Number(selectedMed?.id))
+      .reduce((sum, p) => sum + Math.max(1, parseInt(p.quantity, 10) || 1), 0);
+
+    if (availableStock <= 0) {
+      return toast.error(`Thuốc "${medName}" hiện đã HẾT HÀNG trong kho, không thể kê đơn.`);
+    }
+    if (alreadyInRx + reqQty > availableStock) {
+      const unit = selectedMed?.unit || 'đơn vị';
+      return toast.error(`Kho chỉ còn ${availableStock} ${unit} "${medName}" (đơn đã kê ${alreadyInRx}). Vui lòng giảm số lượng.`);
+    }
 
     // Check if adding this medication triggers CRITICAL allergy or interaction
     if (drugAlerts.hasCriticalAlert) {
@@ -333,9 +352,9 @@ const ExaminationPage = () => {
     }
 
     try {
-      setPrescriptions([...prescriptions, { ...prescForm, medicationName: medName, id: Date.now() }]);
+      setPrescriptions([...prescriptions, { ...prescForm, quantity: reqQty, medicationName: medName, id: Date.now() }]);
       setPrescForm({ medicationId: '', dosage: '', frequency: '', duration: '', quantity: '', instruction: '' });
-      toast.success(`Đã thêm ${medName} vào đơn`);
+      toast.success(`Đã thêm ${medName} (SL: ${reqQty}) vào đơn`);
     } catch (e) {}
   };
 
@@ -380,7 +399,7 @@ const ExaminationPage = () => {
     <div className="flex flex-col lg:flex-row lg:h-[calc(100vh-7.5rem)] rounded-3xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
       
       {/* LEFT COLUMN: Queue */}
-      <div className="w-full lg:w-1/4 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-72 lg:max-h-none lg:h-full">
+      <div className="w-full lg:w-[22%] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-72 lg:max-h-none lg:h-full">
         <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
           <h2 className="font-bold text-slate-800 text-sm flex items-center gap-2">
             <User size={17} className="text-blue-600" /> Hàng đợi ({queue.length})
@@ -439,7 +458,7 @@ const ExaminationPage = () => {
       </div>
 
       {/* CENTER COLUMN: Examination Form */}
-      <div className="w-full lg:w-2/4 flex flex-col lg:h-full bg-white relative">
+      <div className="w-full lg:w-[46%] flex flex-col lg:h-full bg-white relative">
         {exam ? (
           <>
             <div className="p-4 border-b border-slate-200 bg-white shadow-xs z-10">
@@ -502,6 +521,30 @@ const ExaminationPage = () => {
               </div>
             </div>
 
+            {/* 4-Step Clinical Progress Strip */}
+            <div className="px-6 py-2.5 bg-slate-50/90 border-b border-slate-200/70 flex flex-wrap items-center gap-2 text-[11px] font-bold">
+              {[
+                { num: 1, label: 'Sinh hiệu', done: Boolean(examForm.bloodPressure || examForm.heartRate || examForm.temperature) },
+                { num: 2, label: 'Triệu chứng & Chẩn đoán', done: Boolean(examForm.diagnosis?.trim()) },
+                { num: 3, label: 'CLS & Đơn thuốc', done: orders.length > 0 || prescriptions.length > 0 },
+                { num: 4, label: 'Hoàn tất khám', done: false },
+              ].map((step, idx) => (
+                <React.Fragment key={step.num}>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${
+                    step.done ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-white text-slate-500 border border-slate-200'
+                  }`}>
+                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${
+                      step.done ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'
+                    }`}>
+                      {step.done ? '✓' : step.num}
+                    </span>
+                    {step.label}
+                  </span>
+                  {idx < 3 && <ChevronRight size={13} className="text-slate-300" />}
+                </React.Fragment>
+              ))}
+            </div>
+
             <div className="flex-1 overflow-y-auto p-6 bg-slate-50/50">
               {/* History Expandable */}
               {showHistory && (
@@ -541,31 +584,31 @@ const ExaminationPage = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Huyết áp (mmHg)</label>
-                    <input type="text" className="w-full border-slate-200 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-blue-500"
+                    <input type="text" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 120/80"
                       value={examForm.bloodPressure} onChange={e => setExamForm({...examForm, bloodPressure: e.target.value})} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Nhịp tim (bpm)</label>
-                    <input type="number" className="w-full border-slate-200 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-blue-500"
+                    <input type="number" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 75"
                       value={examForm.heartRate} onChange={e => setExamForm({...examForm, heartRate: e.target.value})} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Nhiệt độ (°C)</label>
-                    <input type="number" step="0.1" className="w-full border-slate-200 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-blue-500"
+                    <input type="number" step="0.1" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 36.5"
                       value={examForm.temperature} onChange={e => setExamForm({...examForm, temperature: e.target.value})} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Cân nặng (kg)</label>
-                    <input type="number" step="0.1" className="w-full border-slate-200 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-blue-500"
+                    <input type="number" step="0.1" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 60"
                       value={examForm.weight} onChange={e => setExamForm({...examForm, weight: e.target.value})} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Chiều cao (cm)</label>
-                    <input type="number" className="w-full border-slate-200 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-blue-500"
+                    <input type="number" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 168"
                       value={examForm.height} onChange={e => setExamForm({...examForm, height: e.target.value})} />
                   </div>
@@ -652,24 +695,37 @@ const ExaminationPage = () => {
             </div>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-gray-400">
-            <div className="text-center">
-              <Stethoscope size={48} className="mx-auto mb-4 opacity-50" />
-              <p>Chọn bệnh nhân để bắt đầu khám</p>
+          <div className="flex-1 flex items-center justify-center text-slate-400 p-8">
+            <div className="text-center max-w-sm">
+              <div className="w-16 h-16 rounded-3xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4">
+                <Stethoscope size={32} />
+              </div>
+              <p className="font-bold text-slate-700 text-base mb-1">Sẵn sàng tiếp nhận bệnh nhân</p>
+              <p className="text-xs text-slate-500 mb-4">Chọn một hồ sơ ở cột hàng đợi bên trái hoặc bấm gọi bệnh nhân tiếp theo.</p>
+              <button
+                type="button"
+                onClick={callNext}
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+              >
+                Gọi bệnh nhân tiếp theo
+              </button>
             </div>
           </div>
         )}
       </div>
 
       {/* RIGHT COLUMN: Quick Actions */}
-      <div className="w-full lg:w-1/4 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col lg:h-full overflow-hidden">
+      <div className="w-full lg:w-[32%] bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col lg:h-full overflow-hidden">
         {exam ? (
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto custom-scrollbar">
             {/* Lab Orders */}
-            <div className="p-4 border-b border-gray-200">
-              <h3 className="font-bold text-gray-700 mb-3 flex items-center gap-2"><FileText size={18} className="text-blue-500"/> Chỉ định cận lâm sàng</h3>
-              <form onSubmit={handleAddLabOrder} className="space-y-2 mb-4">
-                <select className="w-full text-sm border-gray-300 rounded-md" required
+            <div className="p-4 border-b border-slate-200">
+              <h3 className="font-bold text-slate-800 text-sm mb-3 flex items-center justify-between">
+                <span className="flex items-center gap-2"><FileText size={17} className="text-blue-600"/> Chỉ định cận lâm sàng</span>
+                {orders.length > 0 && <span className="text-[11px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-bold">{orders.length}</span>}
+              </h3>
+              <form onSubmit={handleAddLabOrder} className="space-y-2 mb-3">
+                <select className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" required
                   value={labForm.labTestId} onChange={e => setLabForm({...labForm, labTestId: e.target.value})}>
                   <option value="">-- Chọn xét nghiệm --</option>
                   {labTests.map(t => (
@@ -678,9 +734,9 @@ const ExaminationPage = () => {
                     </option>
                   ))}
                 </select>
-                <input type="text" placeholder="Ghi chú thêm..." className="w-full text-sm border-gray-300 rounded-md"
+                <input type="text" placeholder="Ghi chú lâm sàng gửi phòng XN..." className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                   value={labForm.notes} onChange={e => setLabForm({...labForm, notes: e.target.value})} />
-                <button type="submit" className="w-full bg-blue-50 text-blue-700 border border-blue-200 py-1.5 rounded-xl text-xs font-bold hover:bg-blue-100 flex justify-center items-center gap-1 transition-colors">
+                <button type="submit" className="w-full bg-blue-50 text-blue-700 border border-blue-200 py-2 rounded-xl text-xs font-bold hover:bg-blue-100 flex justify-center items-center gap-1 transition-colors">
                   <Plus size={14} /> Thêm chỉ định XN
                 </button>
               </form>
@@ -740,21 +796,74 @@ const ExaminationPage = () => {
                 )}
               </div>
               <form onSubmit={handleAddPrescription} className="space-y-2 mb-4">
-                <select className="w-full text-xs border-slate-200 rounded-xl" required
+                <input
+                  type="text"
+                  placeholder="Lọc nhanh tên thuốc / hoạt chất..."
+                  value={medSearch}
+                  onChange={e => setMedSearch(e.target.value)}
+                  className="w-full text-xs border border-slate-200 rounded-xl px-3 py-1.5 bg-slate-50/70 focus:bg-white focus:border-teal-500"
+                />
+                <select className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2 font-medium focus:border-teal-500" required
                   value={prescForm.medicationId} onChange={e => setPrescForm({...prescForm, medicationId: e.target.value})}>
-                  <option value="">-- Chọn dược phẩm --</option>
-                  {medications.map(m => <option key={m.id} value={m.id}>{m.name} ({m.dosageForm || 'Thuốc'})</option>)}
+                  <option value="">-- Chọn dược phẩm (Hiển thị tồn kho thực) --</option>
+                  {medications
+                    .filter(m => !medSearch.trim() || `${m.name} ${m.genericName || ''} ${m.code || ''}`.toLowerCase().includes(medSearch.trim().toLowerCase()))
+                    .map(m => {
+                      const stock = m.availableStock ?? 0;
+                      const outOfStock = stock <= 0;
+                      return (
+                        <option key={m.id} value={m.id} disabled={outOfStock}>
+                          {m.name}{m.strength ? ` (${m.strength})` : ''} — {outOfStock ? '[HẾT HÀNG]' : `Tồn: ${stock} ${m.unit || 'đv'}`}
+                        </option>
+                      );
+                    })}
                 </select>
+                {(() => {
+                  const selMed = medications.find(m => m.id == prescForm.medicationId);
+                  if (!selMed) return null;
+                  const stock = selMed.availableStock ?? 0;
+                  return (
+                    <div className={`text-[11px] px-2.5 py-1.5 rounded-xl border flex items-center justify-between font-bold ${
+                      stock <= 0
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : stock <= 30
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    }`}>
+                      <span>{stock <= 0 ? 'Kho đã HẾT HÀNG — Không thể kê' : `Tồn khả dụng: ${stock} ${selMed.unit || 'đv'}`}</span>
+                      {selMed.sellingPrice > 0 && <span>{Number(selMed.sellingPrice).toLocaleString('vi-VN')} đ</span>}
+                    </div>
+                  );
+                })()}
                 <div className="flex gap-2">
-                  <input type="text" placeholder="Liều lượng (VD: 1 viên)" required className="w-1/2 text-xs border-slate-200 rounded-xl"
+                  <input type="text" placeholder="Liều (VD: 1 viên)" required className="w-1/2 text-xs border border-slate-200 rounded-xl px-2.5 py-2"
                     value={prescForm.dosage} onChange={e => setPrescForm({...prescForm, dosage: e.target.value})} />
-                  <input type="number" min="1" placeholder="Số lượng" required className="w-1/2 text-xs border-slate-200 rounded-xl"
+                  <input type="number" min="1" placeholder="Số lượng" required className="w-1/2 text-xs border border-slate-200 rounded-xl px-2.5 py-2"
                     value={prescForm.quantity} onChange={e => setPrescForm({...prescForm, quantity: e.target.value})} />
                 </div>
-                <input type="text" placeholder="Cách dùng (VD: Sáng 1, Tối 1 sau ăn)" required className="w-full text-xs border-slate-200 rounded-xl"
+                <input type="text" placeholder="Cách dùng (VD: Sáng 1, Tối 1 sau ăn)" required className="w-full text-xs border border-slate-200 rounded-xl px-2.5 py-2"
                   value={prescForm.instruction} onChange={e => setPrescForm({...prescForm, instruction: e.target.value})} />
-                <button type="submit" className="w-full bg-teal-50 text-teal-700 border border-teal-200 py-1.5 rounded-xl text-xs font-bold hover:bg-teal-100 flex justify-center items-center gap-1 transition-colors">
-                  <Plus size={14} /> Thêm vào đơn
+                <div className="flex flex-wrap gap-1">
+                  {QUICK_PRESC_TEMPLATES.map((tpl, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setPrescForm(prev => ({
+                        ...prev,
+                        dosage: tpl.dosage,
+                        frequency: tpl.frequency,
+                        duration: tpl.duration,
+                        quantity: prev.quantity || tpl.quantity,
+                        instruction: tpl.instruction
+                      }))}
+                      className="text-[10px] px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-600 font-semibold transition-colors"
+                    >
+                      + {tpl.label}
+                    </button>
+                  ))}
+                </div>
+                <button type="submit" className="w-full bg-teal-600 text-white py-2 rounded-xl text-xs font-bold hover:bg-teal-700 flex justify-center items-center gap-1 transition-colors shadow-2xs">
+                  <Plus size={14} /> Thêm vào đơn thuốc
                 </button>
               </form>
 

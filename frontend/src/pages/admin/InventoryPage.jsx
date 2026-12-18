@@ -1,24 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/axios';
-import { Search, Plus, AlertTriangle, Pill, X, Save, RefreshCw, Calendar, CheckCircle2, ShieldAlert, Sparkles, ArrowDownRight } from 'lucide-react';
+import { Search, Plus, AlertTriangle, Pill, X, Save, RefreshCw, Calendar, CheckCircle2, ShieldAlert, Sparkles, SlidersHorizontal, Ban } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
 
 const InventoryPage = () => {
   const [inventory, setInventory] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('ALL'); // ALL, LOW_STOCK, EXPIRING
+  const [tab, setTab] = useState('ALL'); // ALL, LOW_STOCK, EXPIRING, EXPIRED
+  const [sortBy, setSortBy] = useState('DEFAULT'); // DEFAULT, LOWEST_STOCK, SOONEST_EXPIRY, HIGHEST_VALUE
   const [searchTerm, setSearchTerm] = useState('');
   
   // Stats
   const [stats, setStats] = useState({
+    outOfStockCount: 0,
     lowStockCount: 0,
     expiringCount: 0,
+    expiredCount: 0,
     totalItems: 0,
     totalValue: 0
   });
 
-  // Modal State
+  // Add Stock Modal State
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
     medicationId: '',
@@ -30,6 +33,11 @@ const InventoryPage = () => {
   });
   const [submitting, setSubmitting] = useState(false);
   const [medications, setMedications] = useState([]);
+
+  // Quick Adjust Lot Modal State
+  const [editingLot, setEditingLot] = useState(null);
+  const [adjustForm, setAdjustForm] = useState({ quantity: '', sellingPrice: '', expiryDate: '' });
+  const [adjusting, setAdjusting] = useState(false);
 
   useEffect(() => {
     fetchInventory();
@@ -43,24 +51,33 @@ const InventoryPage = () => {
       const data = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
       setInventory(data);
       
-      // Calculate stats
-      let low = 0, exp = 0, totalVal = 0;
+      // Calculate stats accurately (separating expired vs expiring soon vs out-of-stock)
+      let out = 0, low = 0, expSoon = 0, expired = 0, totalVal = 0;
       data.forEach(item => {
         const qty = item.stockQuantity ?? item.quantity ?? 0;
-        const reorder = item.reorderLevel ?? 10;
+        const reorder = item.reorderLevel ?? 50;
         const price = item.sellingPrice ?? 0;
+        const daysToExpiry = item.expiryDate ? dayjs(item.expiryDate).startOf('day').diff(dayjs().startOf('day'), 'day') : 999;
+        const isExpired = item.isExpired || daysToExpiry < 0;
+        const isExpSoon = !isExpired && (item.isExpiringSoon || (daysToExpiry >= 0 && daysToExpiry <= 30));
 
-        if (item.isLowStock || qty <= reorder) low++;
+        if (qty <= 0) {
+          out++;
+          low++;
+        } else if (item.isLowStock || qty <= reorder) {
+          low++;
+        }
+        if (isExpired) expired++;
+        else if (isExpSoon) expSoon++;
         
-        const daysToExpiry = item.expiryDate ? dayjs(item.expiryDate).diff(dayjs(), 'day') : 999;
-        if (item.isExpiringSoon || (daysToExpiry <= 30 && daysToExpiry >= 0)) exp++;
-        
-        totalVal += (qty * price);
+        if (!isExpired) totalVal += (qty * price);
       });
       
       setStats({
+        outOfStockCount: out,
         lowStockCount: low,
-        expiringCount: exp,
+        expiringCount: expSoon,
+        expiredCount: expired,
         totalItems: data.length,
         totalValue: totalVal
       });
@@ -83,6 +100,50 @@ const InventoryPage = () => {
     }
   };
 
+  const handleOpenAddForMed = (item = null) => {
+    const defaultExpiry = dayjs().add(1, 'year').format('YYYY-MM-DD');
+    setFormData({
+      medicationId: item?.medicationId ? String(item.medicationId) : '',
+      lotNumber: item ? `LOT-${dayjs().format('YYMMDD')}-${Math.floor(10 + Math.random() * 89)}` : '',
+      expiryDate: defaultExpiry,
+      quantity: '100',
+      costPrice: item?.costPrice ? String(item.costPrice) : '',
+      sellingPrice: item?.sellingPrice ? String(item.sellingPrice) : ''
+    });
+    setShowModal(true);
+  };
+
+  const handleOpenAdjust = (item) => {
+    setEditingLot(item);
+    setAdjustForm({
+      quantity: String(item.stockQuantity ?? 0),
+      sellingPrice: String(item.sellingPrice ?? 0),
+      expiryDate: item.expiryDate ? dayjs(item.expiryDate).format('YYYY-MM-DD') : ''
+    });
+  };
+
+  const handleSubmitAdjust = async (e) => {
+    e.preventDefault();
+    if (!editingLot) return;
+    try {
+      setAdjusting(true);
+      await api.put(`/api/pharmacy/inventory/${editingLot.id}`, null, {
+        params: {
+          quantity: parseInt(adjustForm.quantity, 10),
+          sellingPrice: parseFloat(adjustForm.sellingPrice || 0),
+          ...(adjustForm.expiryDate ? { expiryDate: adjustForm.expiryDate } : {})
+        }
+      });
+      toast.success(`Đã cập nhật tồn kho lô ${editingLot.lotNumber}!`);
+      setEditingLot(null);
+      await Promise.all([fetchInventory(), fetchMedications()]);
+    } catch (error) {
+      toast.error(error?.message || error?.response?.data?.message || 'Lỗi khi điều chỉnh lô thuốc');
+    } finally {
+      setAdjusting(false);
+    }
+  };
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -97,7 +158,6 @@ const InventoryPage = () => {
 
     try {
       setSubmitting(true);
-      // Backend @RequestParam: medicationId, lotNumber, expiryDate, quantity, costPrice, sellingPrice
       await api.post('/api/pharmacy/inventory', null, {
         params: {
           medicationId: formData.medicationId,
@@ -111,51 +171,94 @@ const InventoryPage = () => {
       toast.success('Nhập kho thuốc thành công!');
       setShowModal(false);
       setFormData({ medicationId: '', lotNumber: '', expiryDate: '', quantity: '', costPrice: '', sellingPrice: '' });
-      fetchInventory();
+      await Promise.all([fetchInventory(), fetchMedications()]);
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Có lỗi xảy ra khi nhập kho');
+      toast.error(error?.message || error?.response?.data?.message || 'Có lỗi xảy ra khi nhập kho');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const filteredInventory = inventory.filter(item => {
-    const name = (item.medicationName || item.name || '').toLowerCase();
-    const generic = (item.genericName || item.activeIngredient || '').toLowerCase();
-    const lot = (item.lotNumber || '').toLowerCase();
-    const search = searchTerm.toLowerCase();
+  const filteredInventory = inventory
+    .filter(item => {
+      const name = (item.medicationName || item.name || '').toLowerCase();
+      const generic = (item.genericName || item.activeIngredient || '').toLowerCase();
+      const lot = (item.lotNumber || '').toLowerCase();
+      const search = searchTerm.toLowerCase();
 
-    const matchesSearch = name.includes(search) || generic.includes(search) || lot.includes(search);
-    if (!matchesSearch) return false;
-    
+      const matchesSearch = name.includes(search) || generic.includes(search) || lot.includes(search);
+      if (!matchesSearch) return false;
+      
+      const qty = item.stockQuantity ?? item.quantity ?? 0;
+      const reorder = item.reorderLevel ?? 50;
+      const daysToExpiry = item.expiryDate ? dayjs(item.expiryDate).startOf('day').diff(dayjs().startOf('day'), 'day') : 999;
+      const isExpired = item.isExpired || daysToExpiry < 0;
+      const isExpSoon = !isExpired && (item.isExpiringSoon || (daysToExpiry >= 0 && daysToExpiry <= 30));
+
+      if (tab === 'LOW_STOCK') return qty <= 0 || item.isLowStock || qty <= reorder;
+      if (tab === 'EXPIRING') return isExpSoon;
+      if (tab === 'EXPIRED') return isExpired;
+      
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'LOWEST_STOCK') return (a.stockQuantity ?? 0) - (b.stockQuantity ?? 0);
+      if (sortBy === 'SOONEST_EXPIRY') {
+        const da = a.expiryDate ? dayjs(a.expiryDate).valueOf() : Number.MAX_SAFE_INTEGER;
+        const db = b.expiryDate ? dayjs(b.expiryDate).valueOf() : Number.MAX_SAFE_INTEGER;
+        return da - db;
+      }
+      if (sortBy === 'HIGHEST_VALUE') {
+        return ((b.stockQuantity ?? 0) * (b.sellingPrice ?? 0)) - ((a.stockQuantity ?? 0) * (a.sellingPrice ?? 0));
+      }
+      return 0;
+    });
+
+  const renderStatusBadges = (item) => {
     const qty = item.stockQuantity ?? item.quantity ?? 0;
-    const reorder = item.reorderLevel ?? 10;
-    const daysToExpiry = item.expiryDate ? dayjs(item.expiryDate).diff(dayjs(), 'day') : 999;
+    const reorder = item.reorderLevel ?? 50;
+    const daysToExpiry = item.expiryDate ? dayjs(item.expiryDate).startOf('day').diff(dayjs().startOf('day'), 'day') : 999;
+    const isExpired = item.isExpired || daysToExpiry < 0;
+    const isExpSoon = !isExpired && (item.isExpiringSoon || (daysToExpiry >= 0 && daysToExpiry <= 30));
+    const badges = [];
 
-    if (tab === 'LOW_STOCK') return item.isLowStock || (qty <= reorder);
-    if (tab === 'EXPIRING') return item.isExpiringSoon || (daysToExpiry <= 30);
-    
-    return true;
-  });
+    if (isExpired) {
+      badges.push(
+        <span key="expired" className="inline-flex items-center gap-1 bg-rose-600 text-white px-2.5 py-0.5 rounded-full text-[11px] font-black">
+          <Ban className="w-3 h-3" /> ĐÃ HẾT HẠN
+        </span>
+      );
+    } else if (isExpSoon) {
+      badges.push(
+        <span key="expsoon" className="inline-block bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-amber-200">
+          SẮP HẾT HẠN
+        </span>
+      );
+    }
 
-  const getStatusBadge = (item) => {
-    const qty = item.stockQuantity ?? item.quantity ?? 0;
-    const reorder = item.reorderLevel ?? 10;
-    const daysToExpiry = item.expiryDate ? dayjs(item.expiryDate).diff(dayjs(), 'day') : 999;
-    
-    if (qty === 0) {
-      return <span className="bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full text-xs font-bold border border-rose-200">HẾT HÀNG</span>;
+    if (qty <= 0) {
+      badges.push(
+        <span key="out" className="inline-block bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full text-[11px] font-black border border-rose-200">
+          HẾT HÀNG
+        </span>
+      );
+    } else if (item.isLowStock || qty <= reorder) {
+      badges.push(
+        <span key="low" className="inline-block bg-yellow-100 text-yellow-800 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-yellow-200">
+          SẮP HẾT
+        </span>
+      );
     }
-    
-    if (daysToExpiry <= 30) {
-      return <span className="bg-amber-100 text-amber-700 px-2.5 py-1 rounded-full text-xs font-bold border border-amber-200">SẮP HẾT HẠN</span>;
+
+    if (badges.length === 0) {
+      badges.push(
+        <span key="ok" className="inline-block bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-emerald-200">
+          CÒN HÀNG
+        </span>
+      );
     }
-    
-    if (item.isLowStock || qty <= reorder) {
-      return <span className="bg-yellow-100 text-yellow-800 px-2.5 py-1 rounded-full text-xs font-bold border border-yellow-200">SẮP HẾT</span>;
-    }
-    
-    return <span className="bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-bold border border-emerald-200">CÒN HÀNG</span>;
+
+    return <div className="flex flex-wrap items-center justify-center gap-1">{badges}</div>;
   };
 
   const formatCurrency = (amount) => (amount || 0).toLocaleString('vi-VN') + ' đ';
@@ -180,11 +283,11 @@ const InventoryPage = () => {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <button 
-              onClick={() => setShowModal(true)}
+              onClick={() => handleOpenAddForMed(null)}
               className="px-5 py-3 bg-teal-600 hover:bg-teal-500 text-white rounded-2xl font-bold text-sm shadow-lg shadow-teal-600/30 transition-all flex items-center space-x-2"
             >
               <Plus className="w-4 h-4" />
-              <span>Nhập Kho Thuốc</span>
+              <span>Nhập Lô Mới</span>
             </button>
             <button
               onClick={fetchInventory}
@@ -296,17 +399,37 @@ const InventoryPage = () => {
             >
               Sắp hết hạn ({stats.expiringCount})
             </button>
+            <button 
+              onClick={() => setTab('EXPIRED')} 
+              className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all ${
+                tab === 'EXPIRED' ? 'bg-rose-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Đã hết hạn ({stats.expiredCount})
+            </button>
           </div>
 
-          <div className="relative min-w-[260px]">
-            <input 
-              type="text" 
-              placeholder="Tìm tên thuốc, hoạt chất, số lô..." 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-2xl text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-            />
-            <Search className="absolute left-3.5 top-3 text-slate-400 w-4 h-4" />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs font-bold text-slate-700 bg-white focus:ring-2 focus:ring-teal-500"
+            >
+              <option value="DEFAULT">Sắp xếp: Mặc định</option>
+              <option value="LOWEST_STOCK">Tồn ít nhất trước</option>
+              <option value="SOONEST_EXPIRY">Cận hạn nhất trước</option>
+              <option value="HIGHEST_VALUE">Giá trị cao nhất</option>
+            </select>
+            <div className="relative min-w-[240px]">
+              <input 
+                type="text" 
+                placeholder="Tìm tên thuốc, hoạt chất, số lô..." 
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-2xl text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+              />
+              <Search className="absolute left-3.5 top-3 text-slate-400 w-4 h-4" />
+            </div>
           </div>
         </div>
         
@@ -319,21 +442,22 @@ const InventoryPage = () => {
                 <th className="py-4 px-4">Dạng / Hoạt chất</th>
                 <th className="py-4 px-4">Số lô / Hạn SD</th>
                 <th className="py-4 px-4 text-center">Tồn kho / Ngưỡng</th>
-                <th className="py-4 px-6 text-right">Giá bán</th>
-                <th className="py-4 px-6 text-center">Trạng thái</th>
+                <th className="py-4 px-4 text-right">Giá bán</th>
+                <th className="py-4 px-4 text-center">Trạng thái</th>
+                <th className="py-4 px-6 text-right">Thao tác nhanh</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan="6" className="py-12 text-center text-slate-400">
+                  <td colSpan="7" className="py-12 text-center text-slate-400">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-teal-600" />
                     Đang đồng bộ dữ liệu kho thuốc...
                   </td>
                 </tr>
               ) : filteredInventory.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="py-12 text-center text-slate-400">
+                  <td colSpan="7" className="py-12 text-center text-slate-400">
                     <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                     Không tìm thấy dữ liệu thuốc phù hợp
                   </td>
@@ -341,13 +465,14 @@ const InventoryPage = () => {
               ) : (
                 filteredInventory.map((item) => {
                   const qty = item.stockQuantity ?? item.quantity ?? 0;
-                  const reorder = item.reorderLevel ?? 10;
-                  const isLow = item.isLowStock || qty <= reorder;
-                  const daysToExpiry = item.expiryDate ? dayjs(item.expiryDate).diff(dayjs(), 'day') : 999;
-                  const isExpiring = item.isExpiringSoon || (daysToExpiry <= 30 && daysToExpiry >= 0);
+                  const reorder = item.reorderLevel ?? 50;
+                  const isLow = qty <= 0 || item.isLowStock || qty <= reorder;
+                  const daysToExpiry = item.expiryDate ? dayjs(item.expiryDate).startOf('day').diff(dayjs().startOf('day'), 'day') : 999;
+                  const isExpired = item.isExpired || daysToExpiry < 0;
+                  const isExpiring = !isExpired && (item.isExpiringSoon || (daysToExpiry <= 30 && daysToExpiry >= 0));
 
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={item.id} className={`hover:bg-slate-50/70 transition-colors ${isExpired ? 'bg-rose-50/30' : ''}`}>
                       <td className="py-4 px-6 font-bold text-slate-900">
                         {item.medicationName || item.name || 'Không rõ tên'}
                         {item.strength && <span className="ml-1 text-xs text-slate-400 font-normal">({item.strength})</span>}
@@ -358,9 +483,10 @@ const InventoryPage = () => {
                       </td>
                       <td className="py-4 px-4">
                         <div className="font-mono text-xs font-semibold text-slate-700">{item.lotNumber || 'Lô N/A'}</div>
-                        <div className={`text-xs font-bold mt-0.5 ${isExpiring ? 'text-rose-500' : 'text-slate-500'}`}>
+                        <div className={`text-xs font-bold mt-0.5 ${isExpired ? 'text-rose-600' : isExpiring ? 'text-amber-600' : 'text-slate-500'}`}>
                           {item.expiryDate ? dayjs(item.expiryDate).format('DD/MM/YYYY') : '---'}
-                          {isExpiring && <span className="ml-1 text-[10px]">({daysToExpiry} ngày)</span>}
+                          {isExpired && <span className="ml-1 text-[10px]">(Quá hạn {Math.abs(daysToExpiry)} ngày)</span>}
+                          {isExpiring && <span className="ml-1 text-[10px]">(Còn {daysToExpiry} ngày)</span>}
                         </div>
                       </td>
                       <td className="py-4 px-4 text-center">
@@ -370,11 +496,33 @@ const InventoryPage = () => {
                         <span className="text-slate-300 mx-1">/</span>
                         <span className="text-slate-400 text-xs">{reorder}</span>
                       </td>
-                      <td className="py-4 px-6 text-right font-bold text-teal-700">
+                      <td className="py-3.5 px-4 text-right font-bold text-teal-700 whitespace-nowrap">
                         {formatCurrency(item.sellingPrice)}
                       </td>
-                      <td className="py-4 px-6 text-center">
-                        {getStatusBadge(item)}
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        {renderStatusBadges(item)}
+                      </td>
+                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenAdjust(item)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors whitespace-nowrap"
+                            title="Điều chỉnh số lượng tồn, giá bán hoặc hạn dùng"
+                          >
+                            <SlidersHorizontal className="w-3.5 h-3.5" />
+                            <span>Sửa</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenAddForMed(item)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-bold transition-colors whitespace-nowrap"
+                            title="Nhập thêm lô mới cho thuốc này"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Nhập lô</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -415,7 +563,7 @@ const InventoryPage = () => {
                   <option value="">-- Chọn thuốc từ danh mục --</option>
                   {medications.map(m => (
                     <option key={m.id} value={m.id}>
-                      {m.name} {m.strength ? `(${m.strength})` : ''} - {m.genericName || ''}
+                      {m.name} {m.strength ? `(${m.strength})` : ''} — Tồn khả dụng: {m.availableStock ?? 0} {m.unit || 'đv'}
                     </option>
                   ))}
                 </select>
@@ -501,6 +649,90 @@ const InventoryPage = () => {
                 >
                   {submitting && <RefreshCw className="w-4 h-4 animate-spin" />}
                   <span>{submitting ? 'Đang lưu...' : 'Lưu Vào Kho'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Adjust Existing Lot Modal */}
+      {editingLot && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="flex justify-between items-center p-5 border-b border-slate-100 bg-slate-50">
+              <div>
+                <h2 className="text-base font-black text-slate-900">Điều Chỉnh Lô {editingLot.lotNumber}</h2>
+                <p className="text-xs text-slate-500 mt-0.5">{editingLot.medicationName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingLot(null)}
+                className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-400 hover:text-slate-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitAdjust} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Số lượng tồn kho (nhập 0 nếu hết hàng)</label>
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  value={adjustForm.quantity}
+                  onChange={e => setAdjustForm(prev => ({ ...prev, quantity: e.target.value }))}
+                  className="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-bold focus:ring-2 focus:ring-teal-500"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[0, 50, 100, 200].map(val => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setAdjustForm(prev => ({ ...prev, quantity: String(val) }))}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-xs font-bold text-slate-600 transition-colors"
+                    >
+                      {val === 0 ? 'Đặt 0 (Hết hàng)' : `Đặt ${val}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Giá bán (VNĐ)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={adjustForm.sellingPrice}
+                    onChange={e => setAdjustForm(prev => ({ ...prev, sellingPrice: e.target.value }))}
+                    className="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Hạn sử dụng</label>
+                  <input
+                    type="date"
+                    value={adjustForm.expiryDate}
+                    onChange={e => setAdjustForm(prev => ({ ...prev, expiryDate: e.target.value }))}
+                    className="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingLot(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={adjusting}
+                  className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
+                >
+                  {adjusting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Lưu thay đổi</span>
                 </button>
               </div>
             </form>

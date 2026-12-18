@@ -2,6 +2,7 @@ package com.hospital.service;
 
 import com.hospital.dto.*;
 import com.hospital.entity.*;
+import com.hospital.exception.BadRequestException;
 import com.hospital.exception.ResourceNotFoundException;
 import com.hospital.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -84,8 +85,14 @@ public class ExaminationService {
 
     @Transactional
     public ExaminationResponse updateExamination(Long examId, ExaminationUpdateRequest request) {
+        return updateExamination(examId, request, null);
+    }
+
+    @Transactional
+    public ExaminationResponse updateExamination(Long examId, ExaminationUpdateRequest request, String doctorUsername) {
         Examination exam = examinationRepository.findById(examId)
                 .orElseThrow(() -> new ResourceNotFoundException("Examination not found"));
+        verifyAssignedDoctor(exam, doctorUsername);
         
         exam.setSymptoms(request.getSymptoms());
         exam.setDiagnosis(request.getDiagnosis());
@@ -103,8 +110,14 @@ public class ExaminationService {
 
     @Transactional
     public ExaminationResponse completeExamination(Long examId) {
+        return completeExamination(examId, null);
+    }
+
+    @Transactional
+    public ExaminationResponse completeExamination(Long examId, String doctorUsername) {
         Examination exam = examinationRepository.findById(examId)
                 .orElseThrow(() -> new ResourceNotFoundException("Examination not found"));
+        verifyAssignedDoctor(exam, doctorUsername);
         exam.setEndedAt(LocalDateTime.now());
         exam = examinationRepository.save(exam);
 
@@ -127,6 +140,19 @@ public class ExaminationService {
         billingService.syncExaminationInvoice(exam);
 
         return mapToResponse(exam);
+    }
+
+    private void verifyAssignedDoctor(Examination exam, String doctorUsername) {
+        if (doctorUsername == null || exam.getDoctor() == null || exam.getDoctor().getUser() == null) {
+            return;
+        }
+        User caller = userRepository.findByUsername(doctorUsername).orElse(null);
+        if (caller != null
+                && caller.getRole() == com.hospital.entity.enums.Role.DOCTOR
+                && exam.getDoctor().getUser().getId() != null
+                && !exam.getDoctor().getUser().getId().equals(caller.getId())) {
+            throw new BadRequestException("Bạn không phải bác sĩ phụ trách ca khám này nên không thể chỉnh sửa hoặc hoàn tất.");
+        }
     }
 
     public ExaminationResponse getExamination(Long examId) {

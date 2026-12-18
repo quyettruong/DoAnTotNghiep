@@ -161,7 +161,7 @@ const DoctorQueuePage = () => {
             Hàng đợi chờ khám ({queue.length})
           </h2>
           <button 
-            onClick={fetchQueue}
+            onClick={() => fetchQueue(false)}
             className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white font-semibold transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -308,7 +308,11 @@ const DoctorQueuePage = () => {
               </button>
               
               <button
-                onClick={handleComplete}
+                onClick={() => {
+                  if (window.confirm('Xác nhận hoàn tất ca khám ngay mà không cần mở màn hình kê đơn chi tiết?')) {
+                    handleComplete();
+                  }
+                }}
                 disabled={actionLoading}
                 className="px-6 py-3 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 shadow-xs flex items-center justify-center transition-colors disabled:opacity-50 text-xs gap-1.5"
               >

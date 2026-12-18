@@ -35,17 +35,21 @@ public class ExaminationController {
     @PreAuthorize("hasRole('DOCTOR')")
     @Operation(summary = "Update examination")
     public ResponseEntity<ApiResponse<ExaminationResponse>> updateExamination(
-            @PathVariable Long id, @RequestBody ExaminationUpdateRequest request) {
+            @PathVariable Long id,
+            @RequestBody ExaminationUpdateRequest request,
+            Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success(
-                examinationService.updateExamination(id, request)));
+                examinationService.updateExamination(id, request, authentication != null ? authentication.getName() : null)));
     }
 
     @PostMapping("/{id}/complete")
     @PreAuthorize("hasRole('DOCTOR')")
     @Operation(summary = "Complete examination")
-    public ResponseEntity<ApiResponse<ExaminationResponse>> completeExamination(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<ExaminationResponse>> completeExamination(
+            @PathVariable Long id,
+            Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success(
-                examinationService.completeExamination(id)));
+                examinationService.completeExamination(id, authentication != null ? authentication.getName() : null)));
     }
 
     @GetMapping("/{id}")

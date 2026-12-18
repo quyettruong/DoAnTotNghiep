@@ -12,7 +12,8 @@ import {
   Unlock,
   ShieldAlert,
   Building2,
-  UserCheck
+  UserCheck,
+  RefreshCw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
@@ -23,6 +24,7 @@ const UserManagementPage = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL'); // ALL, ACTIVE, LOCKED
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -173,71 +175,112 @@ const UserManagementPage = () => {
   };
 
   const filteredUsers = users.filter(user => {
-    const matchesSearch = (user.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                           user.username?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           user.email?.toLowerCase().includes(searchTerm.toLowerCase()));
+    const q = searchTerm.trim().toLowerCase();
+    const matchesSearch = !q ||
+      user.fullName?.toLowerCase().includes(q) ||
+      user.username?.toLowerCase().includes(q) ||
+      user.email?.toLowerCase().includes(q) ||
+      user.phone?.toLowerCase().includes(q) ||
+      String(user.id).includes(q);
     const matchesRole = roleFilter === 'ALL' || user.role === roleFilter;
-    return matchesSearch && matchesRole;
+    const isActive = user.enabled !== false;
+    const matchesStatus = statusFilter === 'ALL' || (statusFilter === 'ACTIVE' ? isActive : !isActive);
+    return matchesSearch && matchesRole && matchesStatus;
   });
 
+  const roleTabs = [
+    { key: 'ALL', label: 'Tất cả', count: users.length },
+    { key: 'ADMIN', label: 'Admin', count: users.filter(u => u.role === 'ADMIN').length },
+    { key: 'DOCTOR', label: 'Bác sĩ', count: users.filter(u => u.role === 'DOCTOR').length },
+    { key: 'STAFF', label: 'Nhân viên', count: users.filter(u => u.role === 'STAFF').length },
+    { key: 'LAB_TECHNICIAN', label: 'KTV XN', count: users.filter(u => u.role === 'LAB_TECHNICIAN').length },
+    { key: 'PATIENT', label: 'Bệnh nhân', count: users.filter(u => u.role === 'PATIENT').length },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Quản lý Người dùng & Phân quyền</h1>
-          <p className="text-gray-500 mt-1">Xem, thêm mới, phân quyền, khóa và cập nhật tài khoản toàn hệ thống</p>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Quản lý Người dùng & Phân quyền</h1>
+          <p className="text-slate-500 text-sm mt-0.5">Xem, thêm mới, phân quyền, khóa và cập nhật tài khoản toàn hệ thống</p>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl font-bold shadow-sm transition-colors flex items-center text-sm"
-        >
-          <Plus className="w-5 h-5 mr-1.5" />
-          Thêm người dùng mới
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={fetchUsers}
+            disabled={loading}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs inline-flex items-center gap-1.5 shadow-2xs transition"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-600' : ''}`} />
+            <span>Làm mới</span>
+          </button>
+          <button
+            onClick={handleOpenAdd}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl font-bold shadow-xs transition-colors flex items-center text-sm"
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            Thêm người dùng
+          </button>
+        </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row gap-4">
+      {/* Role Filter Pills */}
+      <div className="flex flex-wrap gap-2">
+        {roleTabs.map(rt => (
+          <button
+            key={rt.key}
+            type="button"
+            onClick={() => setRoleFilter(rt.key)}
+            className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition-all border ${
+              roleFilter === rt.key
+                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {rt.label} <span className={`ml-1 ${roleFilter === rt.key ? 'text-blue-100' : 'text-slate-400'}`}>({rt.count})</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="bg-white rounded-3xl shadow-xs border border-slate-200/80 overflow-hidden">
+        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Search className="h-5 w-5 text-gray-400" />
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+              <Search className="h-4 w-4 text-slate-400" />
             </div>
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-xl focus:ring-blue-500 focus:border-blue-500 text-sm"
-              placeholder="Tìm kiếm theo tên, username hoặc email..."
+              className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+              placeholder="Tìm theo họ tên, username, email, số điện thoại..."
             />
           </div>
           
           <div className="flex items-center gap-2">
-            <Filter className="w-5 h-5 text-gray-400" />
+            <Filter className="w-4 h-4 text-slate-400" />
             <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="border border-gray-300 rounded-xl text-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500 bg-white"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="border border-slate-200 rounded-2xl text-xs font-bold py-2.5 px-3.5 focus:ring-2 focus:ring-blue-500 bg-white text-slate-700"
             >
-              <option value="ALL">Tất cả vai trò</option>
-              <option value="ADMIN">Quản trị viên (Admin)</option>
-              <option value="DOCTOR">Bác sĩ (Doctor)</option>
-              <option value="STAFF">Nhân viên tiếp nhận (Staff)</option>
-              <option value="LAB_TECHNICIAN">Kỹ thuật viên xét nghiệm (Lab)</option>
-              <option value="PATIENT">Bệnh nhân (Patient)</option>
+              <option value="ALL">Mọi trạng thái</option>
+              <option value="ACTIVE">Đang hoạt động</option>
+              <option value="LOCKED">Đã khóa</option>
             </select>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+          <table className="min-w-full divide-y divide-slate-100">
+            <thead className="bg-slate-50">
               <tr>
-                <th scope="col" className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">#ID</th>
-                <th scope="col" className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Tài khoản & Tên</th>
-                <th scope="col" className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Liên hệ</th>
-                <th scope="col" className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Vai trò</th>
-                <th scope="col" className="px-6 py-3.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Trạng thái</th>
-                <th scope="col" className="px-6 py-3.5 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Thao tác</th>
+                <th scope="col" className="px-6 py-3.5 text-left text-[11px] font-black text-slate-500 uppercase tracking-wider">#ID</th>
+                <th scope="col" className="px-6 py-3.5 text-left text-[11px] font-black text-slate-500 uppercase tracking-wider">Tài khoản & Tên</th>
+                <th scope="col" className="px-6 py-3.5 text-left text-[11px] font-black text-slate-500 uppercase tracking-wider">Liên hệ</th>
+                <th scope="col" className="px-6 py-3.5 text-left text-[11px] font-black text-slate-500 uppercase tracking-wider">Vai trò</th>
+                <th scope="col" className="px-6 py-3.5 text-left text-[11px] font-black text-slate-500 uppercase tracking-wider">Trạng thái</th>
+                <th scope="col" className="px-6 py-3.5 text-right text-[11px] font-black text-slate-500 uppercase tracking-wider">Thao tác</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -327,9 +370,9 @@ const UserManagementPage = () => {
 
       {/* Add / Edit User Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in">
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in">
+            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-4 flex items-center justify-between shrink-0">
               <h2 className="font-bold text-lg flex items-center gap-2">
                 {editingUser ? <Edit size={18} /> : <Plus size={18} />}
                 {editingUser ? `Chỉnh sửa tài khoản @${editingUser.username}` : 'Thêm tài khoản người dùng mới'}
@@ -338,7 +381,7 @@ const UserManagementPage = () => {
                 <X size={20} />
               </button>
             </div>
-            <form onSubmit={handleSaveUser} className="p-6 space-y-4">
+            <form onSubmit={handleSaveUser} className="p-6 space-y-4 overflow-y-auto">
               {!editingUser && (
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1">Tên đăng nhập (Username) *</label>

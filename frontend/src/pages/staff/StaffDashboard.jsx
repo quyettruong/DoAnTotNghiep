@@ -125,7 +125,7 @@ const StaffDashboard = () => {
             <span>Tiếp Nhận Bệnh Nhân</span>
           </Link>
           <button
-            onClick={fetchDashboard}
+            onClick={() => fetchDashboard(false)}
             disabled={loading}
             className="p-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white transition-colors"
             title="Làm mới số liệu"

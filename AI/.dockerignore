@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+data/
+*.csv
+download_kaggle_data.py
+train_noshow_model.py
+train_symptom_model.py
+.venv/
+venv/

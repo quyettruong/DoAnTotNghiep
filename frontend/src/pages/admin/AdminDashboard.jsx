@@ -18,7 +18,8 @@ import {
   CheckCircle2,
   Sparkles,
   Settings,
-  ChevronRight
+  ChevronRight,
+  RefreshCw
 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
@@ -38,7 +39,8 @@ const AdminDashboard = () => {
   
   const [revenueData, setRevenueData] = useState([]);
   const [departmentData, setDepartmentData] = useState([]);
-  const [alerts, setAlerts] = useState({ lowStock: 0, unpaidInvoices: 0 });
+  const [alerts, setAlerts] = useState({ lowStock: 0, expiringStock: 0, unpaidInvoices: 0 });
+  const [lastUpdated, setLastUpdated] = useState(null);
 
   const COLORS = ['#2563EB', '#0D9488', '#8B5CF6', '#F59E0B', '#EF4444', '#10B981'];
   const [loading, setLoading] = useState(true);
@@ -52,13 +54,14 @@ const AdminDashboard = () => {
   const fetchData = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const [usersRes, deptsRes, dashRes, revRes, pieRes, invRes, billRes] = await Promise.allSettled([
+      const [usersRes, deptsRes, dashRes, revRes, pieRes, invRes, expRes, billRes] = await Promise.allSettled([
         api.get('/api/users'),
         api.get('/api/departments'),
         api.get('/api/stats/dashboard'),
         api.get('/api/stats/revenue/weekly'),
         api.get('/api/stats/departments/stats'),
         api.get('/api/pharmacy/inventory/low-stock'),
+        api.get('/api/pharmacy/inventory/expiring'),
         api.get('/api/billing/invoices/unpaid')
       ]);
       
@@ -111,10 +114,7 @@ const AdminDashboard = () => {
               value: Number(d.patientCount ?? d.value ?? 0)
             }))
             .filter(d => d.value > 0);
-          setDepartmentData(mapped.length > 0 ? mapped : pieData.map(d => ({
-            name: d.deptName || d.name || 'Chuyên khoa',
-            value: 1
-          })));
+          setDepartmentData(mapped);
         } else {
           setDepartmentData([]);
         }
@@ -124,11 +124,14 @@ const AdminDashboard = () => {
 
       // Alerts
       const invData = invRes.status === 'fulfilled' ? (invRes.value?.data || invRes.value || []) : [];
+      const expData = expRes.status === 'fulfilled' ? (expRes.value?.data || expRes.value || []) : [];
       const billData = billRes.status === 'fulfilled' ? (billRes.value?.data || billRes.value || []) : [];
       setAlerts({
         lowStock: Array.isArray(invData) ? invData.length : 0,
+        expiringStock: Array.isArray(expData) ? expData.length : 0,
         unpaidInvoices: Array.isArray(billData) ? billData.length : 0
       });
+      setLastUpdated(dayjs().format('HH:mm:ss'));
 
     } catch (err) {
       console.error('Lỗi khi tải dữ liệu admin dashboard:', err);
@@ -163,12 +166,18 @@ const AdminDashboard = () => {
               className="px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl font-bold text-sm shadow-lg shadow-blue-600/30 transition-all flex items-center space-x-2"
             >
               <Activity className="w-4 h-4" />
-              <span>Báo Cáo Phân Tích</span>
+              <span>Báo Cáo & AI</span>
             </Link>
-            <div className="flex items-center space-x-2 bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 rounded-2xl text-emerald-300 text-xs font-bold backdrop-blur-md">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping inline-block" />
-              <span>Hệ thống trực tuyến 99.98%</span>
-            </div>
+            <button
+              type="button"
+              onClick={() => fetchData(false)}
+              disabled={loading}
+              className="flex items-center space-x-2 bg-white/10 hover:bg-white/20 border border-white/15 px-4 py-3 rounded-2xl text-white text-xs font-bold backdrop-blur-md transition-all"
+              title="Làm mới số liệu"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <span>{lastUpdated ? `Cập nhật ${lastUpdated}` : 'Làm mới'}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -186,10 +195,10 @@ const AdminDashboard = () => {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {/* Card 1: Tổng hồ sơ bệnh nhân */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition-all">
+          <Link to="/admin/users" className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md hover:border-blue-200 transition-all group block">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Tổng Hồ Sơ Bệnh Nhân</span>
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <Users className="w-5 h-5" />
               </div>
             </div>
@@ -201,13 +210,13 @@ const AdminDashboard = () => {
               <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
               <span>Đã tiếp nhận hôm nay: {stats.todayCheckedIn || 0} ca</span>
             </div>
-          </div>
+          </Link>
 
           {/* Card 2: Doanh thu hôm nay */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition-all">
+          <Link to="/admin/analytics" className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md hover:border-emerald-200 transition-all group block">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Doanh Thu Hôm Nay</span>
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <DollarSign className="w-5 h-5" />
               </div>
             </div>
@@ -219,13 +228,13 @@ const AdminDashboard = () => {
             <p className="text-xs text-slate-400 mt-3 font-medium">
               Bao gồm dịch vụ khám & nhà thuốc
             </p>
-          </div>
+          </Link>
 
           {/* Card 3: Phòng ban & Chuyên khoa */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition-all">
+          <Link to="/admin/departments" className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md hover:border-purple-200 transition-all group block">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Chuyên Khoa / Bác Sĩ</span>
-              <div className="w-10 h-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <Hospital className="w-5 h-5" />
               </div>
             </div>
@@ -236,13 +245,13 @@ const AdminDashboard = () => {
             <p className="text-xs text-slate-400 mt-3 font-medium">
               Đầy đủ nhân sự phụ trách ca trực
             </p>
-          </div>
+          </Link>
 
           {/* Card 4: Lịch hẹn trong ngày */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition-all">
+          <Link to="/admin/analytics" className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md hover:border-amber-200 transition-all group block">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Lịch Hẹn Khám</span>
-              <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Lịch Hẹn Hôm Nay</span>
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform">
                 <Calendar className="w-5 h-5" />
               </div>
             </div>
@@ -251,54 +260,96 @@ const AdminDashboard = () => {
               <span className="text-xs text-slate-400 font-medium">lịch đặt</span>
             </div>
             <p className="text-xs text-slate-400 mt-3 font-medium">
-              Tiếp nhận & check-in qua QR Code
+              Thời gian chờ TB: {stats.avgWaitTime || 12} phút
             </p>
-          </div>
+          </Link>
         </div>
       )}
 
       {/* Operational Alerts */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Link 
           to="/admin/inventory" 
-          className="bg-rose-50/60 border border-rose-200 rounded-3xl p-5 flex items-center justify-between hover:bg-rose-50 transition-all group"
+          className={`rounded-3xl p-5 flex items-center justify-between transition-all group border ${
+            alerts.lowStock > 0
+              ? 'bg-rose-50/70 border-rose-200 hover:bg-rose-50'
+              : 'bg-emerald-50/50 border-emerald-200/80 hover:bg-emerald-50'
+          }`}
         >
-          <div className="flex items-center space-x-4">
-            <div className="p-3.5 bg-rose-100 text-rose-600 rounded-2xl group-hover:scale-105 transition-transform">
-              <AlertTriangle className="w-6 h-6" />
+          <div className="flex items-center space-x-3.5">
+            <div className={`p-3 rounded-2xl group-hover:scale-105 transition-transform ${
+              alerts.lowStock > 0 ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'
+            }`}>
+              {alerts.lowStock > 0 ? <AlertTriangle className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
             </div>
             <div>
-              <h4 className="font-black text-rose-900 text-sm">Cảnh Báo Dự Trữ Kho Dược</h4>
-              <p className="text-xs text-rose-600 mt-0.5">
-                Có <strong className="font-black">{alerts.lowStock}</strong> mặt hàng thuốc chạm ngưỡng tối thiểu
+              <h4 className={`font-black text-sm ${alerts.lowStock > 0 ? 'text-rose-900' : 'text-emerald-900'}`}>
+                Dự Trữ Kho Dược
+              </h4>
+              <p className={`text-xs mt-0.5 ${alerts.lowStock > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                {alerts.lowStock > 0
+                  ? <>Có <strong className="font-black">{alerts.lowStock}</strong> lô chạm ngưỡng / hết hàng</>
+                  : 'Tồn kho đang ở mức ổn định'}
               </p>
             </div>
           </div>
-          <div className="text-rose-600 font-bold text-xs flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-            <span>Kiểm kho</span>
-            <ChevronRight className="w-4 h-4" />
+          <ChevronRight className={`w-4 h-4 group-hover:translate-x-1 transition-transform ${alerts.lowStock > 0 ? 'text-rose-600' : 'text-emerald-600'}`} />
+        </Link>
+
+        <Link 
+          to="/admin/inventory" 
+          className={`rounded-3xl p-5 flex items-center justify-between transition-all group border ${
+            alerts.expiringStock > 0
+              ? 'bg-amber-50/70 border-amber-200 hover:bg-amber-50'
+              : 'bg-emerald-50/50 border-emerald-200/80 hover:bg-emerald-50'
+          }`}
+        >
+          <div className="flex items-center space-x-3.5">
+            <div className={`p-3 rounded-2xl group-hover:scale-105 transition-transform ${
+              alerts.expiringStock > 0 ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'
+            }`}>
+              {alerts.expiringStock > 0 ? <Calendar className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
+            </div>
+            <div>
+              <h4 className={`font-black text-sm ${alerts.expiringStock > 0 ? 'text-amber-900' : 'text-emerald-900'}`}>
+                Hạn Dùng Lô Thuốc
+              </h4>
+              <p className={`text-xs mt-0.5 ${alerts.expiringStock > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                {alerts.expiringStock > 0
+                  ? <>Có <strong className="font-black">{alerts.expiringStock}</strong> lô cận hạn / quá hạn</>
+                  : 'Không có lô thuốc cận hạn dưới 30 ngày'}
+              </p>
+            </div>
           </div>
+          <ChevronRight className={`w-4 h-4 group-hover:translate-x-1 transition-transform ${alerts.expiringStock > 0 ? 'text-amber-600' : 'text-emerald-600'}`} />
         </Link>
         
         <Link 
           to="/staff/billing" 
-          className="bg-amber-50/60 border border-amber-200 rounded-3xl p-5 flex items-center justify-between hover:bg-amber-50 transition-all group"
+          className={`rounded-3xl p-5 flex items-center justify-between transition-all group border ${
+            alerts.unpaidInvoices > 0
+              ? 'bg-blue-50/70 border-blue-200 hover:bg-blue-50'
+              : 'bg-emerald-50/50 border-emerald-200/80 hover:bg-emerald-50'
+          }`}
         >
-          <div className="flex items-center space-x-4">
-            <div className="p-3.5 bg-amber-100 text-amber-600 rounded-2xl group-hover:scale-105 transition-transform">
-              <FileText className="w-6 h-6" />
+          <div className="flex items-center space-x-3.5">
+            <div className={`p-3 rounded-2xl group-hover:scale-105 transition-transform ${
+              alerts.unpaidInvoices > 0 ? 'bg-blue-100 text-blue-600' : 'bg-emerald-100 text-emerald-600'
+            }`}>
+              <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="font-black text-amber-900 text-sm">Hóa Đơn Chờ Thu Ngân</h4>
-              <p className="text-xs text-amber-700 mt-0.5">
-                Có <strong className="font-black">{alerts.unpaidInvoices}</strong> hóa đơn chưa thanh toán viện phí
+              <h4 className={`font-black text-sm ${alerts.unpaidInvoices > 0 ? 'text-blue-950' : 'text-emerald-900'}`}>
+                Hóa Đơn Viện Phí
+              </h4>
+              <p className={`text-xs mt-0.5 ${alerts.unpaidInvoices > 0 ? 'text-blue-700' : 'text-emerald-700'}`}>
+                {alerts.unpaidInvoices > 0
+                  ? <>Có <strong className="font-black">{alerts.unpaidInvoices}</strong> hóa đơn chờ thu ngân</>
+                  : 'Tất cả hóa đơn đã thanh toán'}
               </p>
             </div>
           </div>
-          <div className="text-amber-700 font-bold text-xs flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-            <span>Thu ngân</span>
-            <ChevronRight className="w-4 h-4" />
-          </div>
+          <ChevronRight className={`w-4 h-4 group-hover:translate-x-1 transition-transform ${alerts.unpaidInvoices > 0 ? 'text-blue-600' : 'text-emerald-600'}`} />
         </Link>
       </div>
 
@@ -348,27 +399,34 @@ const AdminDashboard = () => {
             </div>
           </div>
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={departmentData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={65}
-                  outerRadius={85}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {departmentData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip 
-                  contentStyle={{ borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
-                />
-                <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-              </PieChart>
-            </ResponsiveContainer>
+            {departmentData.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
+                <Hospital className="w-10 h-10 text-slate-200 mb-2" />
+                <span>Chưa có dữ liệu phân bổ khám theo chuyên khoa</span>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={departmentData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={65}
+                    outerRadius={85}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {departmentData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip 
+                    contentStyle={{ borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+                  />
+                  <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -383,7 +441,7 @@ const AdminDashboard = () => {
           </div>
         </div>
         
-        <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <Link 
             to="/admin/users" 
             className="flex items-start p-4 border border-slate-100 rounded-2xl hover:border-blue-200 hover:bg-blue-50/40 transition-all group"

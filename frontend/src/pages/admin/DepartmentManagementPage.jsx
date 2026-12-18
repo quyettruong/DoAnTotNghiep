@@ -310,12 +310,12 @@ const DepartmentManagementPage = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-900 text-white">
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Mã khoa</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Tên chuyên khoa</th>
-                    <th className="text-left px-5 py-3.5 font-bold text-xs uppercase tracking-wider hidden md:table-cell">Mô tả chuyên môn</th>
-                    <th className="text-center px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Phòng khám</th>
-                    <th className="text-right px-5 py-3.5 font-bold text-xs uppercase tracking-wider">Thao tác</th>
+                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Mã khoa</th>
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Tên chuyên khoa</th>
+                    <th className="text-left px-5 py-3.5 font-black text-[11px] uppercase tracking-wider hidden md:table-cell">Mô tả chuyên môn</th>
+                    <th className="text-center px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Phòng khám</th>
+                    <th className="text-right px-5 py-3.5 font-black text-[11px] uppercase tracking-wider">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

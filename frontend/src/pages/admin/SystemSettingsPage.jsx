@@ -19,21 +19,23 @@ import {
 
 const SettingsCard = ({ icon: Icon, title, children, accent = 'slate' }) => {
   const accentMap = {
-    slate:  { header: 'bg-slate-900',  border: 'border-slate-200/80' },
-    blue:   { header: 'bg-blue-600',   border: 'border-blue-100' },
-    green:  { header: 'bg-teal-600',   border: 'border-teal-100' },
-    purple: { header: 'bg-indigo-600', border: 'border-indigo-100' },
-    gray:   { header: 'bg-slate-800',  border: 'border-slate-200/80' },
+    slate:  { iconBg: 'bg-slate-100 text-slate-700', border: 'border-slate-200/80' },
+    blue:   { iconBg: 'bg-blue-50 text-blue-600',    border: 'border-slate-200/80' },
+    green:  { iconBg: 'bg-teal-50 text-teal-600',    border: 'border-slate-200/80' },
+    purple: { iconBg: 'bg-indigo-50 text-indigo-600', border: 'border-slate-200/80' },
+    gray:   { iconBg: 'bg-slate-100 text-slate-700', border: 'border-slate-200/80' },
   };
   const s = accentMap[accent] || accentMap.slate;
 
   return (
     <div className={`bg-white rounded-3xl shadow-xs border ${s.border} overflow-hidden`}>
-      <div className={`${s.header} text-white px-5 py-3.5 flex items-center gap-2.5`}>
-        <Icon size={18} />
-        <span className="font-bold text-sm">{title}</span>
+      <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-3 bg-slate-50/50">
+        <div className={`p-2 rounded-xl ${s.iconBg}`}>
+          <Icon size={18} />
+        </div>
+        <span className="font-black text-slate-900 text-sm">{title}</span>
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-6">{children}</div>
     </div>
   );
 };
@@ -225,13 +227,33 @@ const SystemSettingsPage = () => {
 
         {/* ── 2. Cấu hình hàng đợi ── */}
         <SettingsCard icon={Settings} title="Cấu hình Điều phối Hàng đợi" accent="blue">
-          <div className="divide-y divide-gray-50">
-            <Toggle
-              enabled={priorityMode}
-              onChange={setPriorityMode}
-              label="Chế độ ưu tiên lâm sàng (PRIORITY / FIFO)"
-              description="Tự động tính điểm ưu tiên theo cấp độ phân loại (Triage), người cao tuổi, bệnh nhân có kết quả CLS và thời gian chờ"
-            />
+          <div className="grid grid-cols-2 gap-3 mb-4">
+            <button
+              type="button"
+              onClick={() => setPriorityMode(true)}
+              className={`p-3.5 rounded-2xl border text-left transition-all ${
+                priorityMode
+                  ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/20'
+                  : 'border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <div className="text-xs font-black text-slate-900">Ưu tiên lâm sàng (PRIORITY)</div>
+              <div className="text-[11px] text-slate-500 mt-1">Ưu tiên ca cấp cứu ESI, người cao tuổi và bệnh nhân có kết quả CLS</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPriorityMode(false)}
+              className={`p-3.5 rounded-2xl border text-left transition-all ${
+                !priorityMode
+                  ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/20'
+                  : 'border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <div className="text-xs font-black text-slate-900">Đến trước khám trước (FIFO)</div>
+              <div className="text-[11px] text-slate-500 mt-1">Gọi lần lượt theo đúng thứ tự lấy số tại quầy tiếp nhận</div>
+            </button>
+          </div>
+          <div className="divide-y divide-slate-100">
             <Toggle
               enabled={autoAssign}
               onChange={setAutoAssign}

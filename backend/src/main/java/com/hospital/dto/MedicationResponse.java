@@ -19,4 +19,6 @@ public class MedicationResponse {
     private String unit;
     private String manufacturer;
     private Boolean active;
+    private Integer availableStock;
+    private Double sellingPrice;
 }

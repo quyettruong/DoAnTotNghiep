@@ -58,6 +58,17 @@ public class PharmacyController {
         return ResponseEntity.ok(ApiResponse.success(pharmacyService.addStock(medicationId, lotNumber, expiryDate, quantity, costPrice, sellingPrice)));
     }
 
+    @PutMapping("/inventory/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Adjust existing drug inventory lot quantity, price, or expiry")
+    public ResponseEntity<ApiResponse<DrugInventoryResponse>> updateStock(
+            @PathVariable Long id,
+            @RequestParam(required = false) Integer quantity,
+            @RequestParam(required = false) Double sellingPrice,
+            @RequestParam(required = false) LocalDate expiryDate) {
+        return ResponseEntity.ok(ApiResponse.success(pharmacyService.updateInventoryLot(id, quantity, sellingPrice, expiryDate)));
+    }
+
     @PostMapping("/prescriptions/{id}/dispense")
     @Operation(summary = "Dispense prescription using FEFO stock deduction")
     public ResponseEntity<ApiResponse<PrescriptionResponse>> dispensePrescription(@PathVariable Long id) {

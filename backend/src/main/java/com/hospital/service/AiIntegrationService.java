@@ -35,6 +35,23 @@ public class AiIntegrationService {
     @Value("${app.ai.internal-key:}")
     private String aiInternalKey;
 
+    @Value("${app.ai.connect-timeout-ms:5000}")
+    private int connectTimeoutMs = 5000;
+
+    @Value("${app.ai.read-timeout-ms:25000}")
+    private int readTimeoutMs = 25000;
+
+    private String normalizedAiBaseUrl() {
+        String raw = aiServiceUrl != null ? aiServiceUrl.trim().replaceAll("/+$", "") : "http://127.0.0.1:8000";
+        if (raw.isEmpty()) {
+            return "http://127.0.0.1:8000";
+        }
+        if (!raw.matches("(?i)^https?://.*")) {
+            return "https://" + raw;
+        }
+        return raw;
+    }
+
     private <T> HttpEntity<T> buildAiEntity(T body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -46,24 +63,25 @@ public class AiIntegrationService {
 
     private RestTemplate createRestTemplate() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(2000);
-        factory.setReadTimeout(4000);
+        factory.setConnectTimeout(connectTimeoutMs);
+        factory.setReadTimeout(readTimeoutMs);
         return new RestTemplate(factory);
     }
 
     @SuppressWarnings("unchecked")
     public Map<String, Object> getAiHealth() {
+        String baseUrl = normalizedAiBaseUrl();
         try {
-            ResponseEntity<Map> res = createRestTemplate().getForEntity(aiServiceUrl + "/health", Map.class);
+            ResponseEntity<Map> res = createRestTemplate().getForEntity(baseUrl + "/health", Map.class);
             Map<String, Object> body = res.getBody() != null ? new LinkedHashMap<>(res.getBody()) : new LinkedHashMap<>();
             body.put("aiSource", "KAGGLE_PYTHON_AI");
             return body;
         } catch (Exception ex) {
-            log.warn("Python AI service unavailable at {}: {}", aiServiceUrl, ex.getMessage());
+            log.warn("Python AI service unavailable at {}: {}", baseUrl, ex.getMessage());
             Map<String, Object> offline = new LinkedHashMap<>();
             offline.put("status", "OFFLINE");
             offline.put("aiSource", "OFFLINE");
-            offline.put("message", "Dịch vụ Python AI (cổng 8000) chưa khởi động");
+            offline.put("message", "Dịch vụ Python AI chưa sẵn sàng");
             return offline;
         }
     }
@@ -72,10 +90,11 @@ public class AiIntegrationService {
     public Map<String, Object> predictSymptomSpecialty(String symptomText) {
         Map<String, Object> req = new LinkedHashMap<>();
         req.put("symptom_text", symptomText != null ? symptomText : "");
+        String baseUrl = normalizedAiBaseUrl();
 
         try {
             ResponseEntity<Map> res = createRestTemplate()
-                    .postForEntity(aiServiceUrl + "/predict/symptom", buildAiEntity(req), Map.class);
+                    .postForEntity(baseUrl + "/predict/symptom", buildAiEntity(req), Map.class);
             Map<String, Object> body = res.getBody() != null ? new LinkedHashMap<>(res.getBody()) : new LinkedHashMap<>();
             body.put("aiSource", "KAGGLE_PYTHON_AI");
             return body;
@@ -145,9 +164,10 @@ public class AiIntegrationService {
 
     @SuppressWarnings("unchecked")
     public Map<String, Object> predictNoShowRaw(Map<String, Object> payload) {
+        String baseUrl = normalizedAiBaseUrl();
         try {
             ResponseEntity<Map> res = createRestTemplate()
-                    .postForEntity(aiServiceUrl + "/predict/no-show", buildAiEntity(payload), Map.class);
+                    .postForEntity(baseUrl + "/predict/no-show", buildAiEntity(payload), Map.class);
             Map<String, Object> body = res.getBody() != null ? new LinkedHashMap<>(res.getBody()) : new LinkedHashMap<>();
             body.put("aiSource", "KAGGLE_PYTHON_AI");
             return body;

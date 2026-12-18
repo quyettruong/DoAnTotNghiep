@@ -238,4 +238,53 @@ class BillingServiceTest {
         ).isInstanceOf(com.hospital.exception.BadRequestException.class)
          .hasMessageContaining("không có quyền thanh toán");
     }
+
+    @Test
+    @DisplayName("6. Bảo mật tài chính: Bệnh nhân xác nhận VietQR chỉ chuyển PENDING_CONFIRMATION, thu ngân mới chốt PAID")
+    void testProcessPayment_PatientMovesToPendingConfirmationAndStaffFinalizes() {
+        patientUser.setRole(com.hospital.entity.enums.Role.PATIENT);
+        User staffUser = User.builder().id(2L).username("staff1").role(com.hospital.entity.enums.Role.STAFF).build();
+
+        Invoice invoice = Invoice.builder()
+                .id(600L)
+                .invoiceNumber("INV-20261212-00001")
+                .patient(patient)
+                .totalAmount(200000.0)
+                .paidAmount(0.0)
+                .status(InvoiceStatus.UNPAID)
+                .build();
+
+        when(invoiceRepository.findById(600L)).thenReturn(Optional.of(invoice));
+        when(userRepository.findByUsername("patient1")).thenReturn(Optional.of(patientUser));
+        when(userRepository.findByUsername("staff1")).thenReturn(Optional.of(staffUser));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(invoiceItemRepository.findByInvoice(any(Invoice.class))).thenReturn(Collections.emptyList());
+
+        PaymentRequest req = PaymentRequest.builder().amount(200000.0).build();
+        InvoiceResponse patientRes = billingService.processPayment(600L, req, "patient1");
+        assertThat(patientRes.getStatus()).isEqualTo(InvoiceStatus.PENDING_CONFIRMATION);
+        assertThat(patientRes.getPaidAmount()).isEqualTo(0.0);
+
+        InvoiceResponse staffRes = billingService.processPayment(600L, req, "staff1");
+        assertThat(staffRes.getStatus()).isEqualTo(InvoiceStatus.PAID);
+        assertThat(staffRes.getPaidAmount()).isEqualTo(200000.0);
+    }
+
+    @Test
+    @DisplayName("7. Chặn lập hóa đơn phí âm và trả ResourceNotFoundException khi không thấy hóa đơn")
+    void testManualInvoice_RejectsNegativeFeesAndThrows404OnMissingInvoice() {
+        when(patientRepository.findById(10L)).thenReturn(Optional.of(patient));
+        com.hospital.dto.InvoiceRequest badReq = com.hospital.dto.InvoiceRequest.builder()
+                .patientId(10L)
+                .consultationFee(-100000.0)
+                .build();
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> billingService.createManualInvoice(badReq))
+                .isInstanceOf(com.hospital.exception.BadRequestException.class)
+                .hasMessageContaining("không được âm");
+
+        when(invoiceRepository.findById(9999L)).thenReturn(Optional.empty());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> billingService.getInvoiceById(9999L))
+                .isInstanceOf(com.hospital.exception.ResourceNotFoundException.class);
+    }
 }

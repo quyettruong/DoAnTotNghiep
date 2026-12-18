@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../api/axios';
-import { Search, Activity, Save, User, UserCheck, AlertCircle } from 'lucide-react';
+import { Search, Activity, Save, User, UserCheck, AlertCircle, RefreshCw, HeartPulse } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import useAutoRefresh from '../../hooks/useAutoRefresh';
 
@@ -147,32 +148,64 @@ const TriagePage = () => {
     p.patientCode.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const bmiValue = (() => {
+    const w = parseFloat(vitals.weight);
+    const h = parseFloat(vitals.height) / 100;
+    if (w > 0 && h > 0) return (w / (h * h)).toFixed(1);
+    return null;
+  })();
+
   return (
-    <div className="h-full flex flex-col">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Phân Loại Bệnh Nhân (Triage)</h1>
-        <p className="text-gray-500 mt-1">Đo sinh hiệu và phân loại mức độ ưu tiên</p>
+    <div className="h-full flex flex-col space-y-5">
+      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="p-3 rounded-2xl bg-rose-50 text-rose-600">
+            <HeartPulse size={22} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Phân Loại Bệnh Nhân & Đo Sinh Hiệu (Triage)</h1>
+            <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
+              Đo sinh hiệu, tính mức độ ưu tiên ESI và đồng bộ ngay sang màn hình Bác sĩ
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/staff/queue-board"
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors"
+          >
+            Bảng hàng đợi →
+          </Link>
+          <button
+            type="button"
+            onClick={() => fetchPendingPatients(false)}
+            className="px-3.5 py-2.5 rounded-xl bg-teal-50 border border-teal-200 hover:bg-teal-100 text-teal-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Làm mới ({patients.length})</span>
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-6 flex-1">
         {/* Left column - Patient List */}
-        <div className="w-full lg:w-1/3 bg-white rounded-3xl shadow-xs border border-slate-200/80 flex flex-col max-h-[420px] lg:max-h-[calc(100vh-12rem)]">
-          <div className="p-4 border-b border-gray-100">
+        <div className="w-full lg:w-1/3 bg-white rounded-3xl shadow-xs border border-slate-200/80 flex flex-col max-h-[420px] lg:max-h-[calc(100vh-14rem)]">
+          <div className="p-4 border-b border-slate-100">
             <div className="relative">
               <input 
                 type="text" 
-                placeholder="Tìm BN, mã BN..." 
+                placeholder="Tìm tên BN, mã BN, số thứ tự..." 
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500"
+                className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-2xl text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
               />
-              <Search className="absolute left-3 top-2.5 text-gray-400 w-5 h-5" />
+              <Search className="absolute left-3.5 top-3 text-slate-400 w-4 h-4" />
             </div>
           </div>
           
-          <div className="overflow-y-auto flex-1 p-2 space-y-2">
+          <div className="overflow-y-auto flex-1 p-3 space-y-2.5">
             {filteredPatients.length === 0 ? (
-              <div className="text-center p-8 text-gray-500">
+              <div className="text-center p-8 text-slate-400 text-sm">
                 Không có bệnh nhân chờ phân loại
               </div>
             ) : (
@@ -180,11 +213,18 @@ const TriagePage = () => {
                 <div 
                   key={patient.id}
                   onClick={() => handleSelectPatient(patient)}
-                  className={`p-4 rounded-lg border cursor-pointer transition-colors ${selectedPatient?.id === patient.id ? 'border-teal-500 bg-teal-50' : 'border-gray-200 hover:border-teal-300 hover:bg-gray-50'}`}
+                  className={`p-4 rounded-2xl border cursor-pointer transition-all ${selectedPatient?.id === patient.id ? 'border-teal-500 bg-teal-50/70 ring-2 ring-teal-500/15' : 'border-slate-200 hover:border-teal-300 hover:bg-slate-50'}`}
                 >
-                  <div className="font-bold text-gray-900">{patient.name}</div>
-                  <div className="text-sm text-gray-500">{patient.patientCode}</div>
-                  <div className="text-sm text-gray-700 mt-2 bg-white px-2 py-1 rounded border inline-block">Lý do: {patient.reason}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-bold text-slate-900">{patient.name}</div>
+                    {patient.queueNumber && (
+                      <span className="font-mono text-xs font-black px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
+                        {patient.queueNumber}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs font-mono text-slate-500 mt-0.5">{patient.patientCode}</div>
+                  <div className="text-xs text-slate-600 mt-2 bg-white px-2.5 py-1 rounded-xl border border-slate-200/80 inline-block">{patient.reason}</div>
                 </div>
               ))
             )}
@@ -192,66 +232,75 @@ const TriagePage = () => {
         </div>
 
         {/* Right column - Triage Form */}
-        <div className="w-full lg:w-2/3 bg-white rounded-3xl shadow-xs border border-slate-200/80 flex flex-col min-h-[420px] lg:max-h-[calc(100vh-12rem)] overflow-y-auto custom-scrollbar">
+        <div className="w-full lg:w-2/3 bg-white rounded-3xl shadow-xs border border-slate-200/80 flex flex-col min-h-[420px] lg:max-h-[calc(100vh-14rem)] overflow-y-auto custom-scrollbar">
           {!selectedPatient ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-gray-400 p-8">
-              <Activity size={64} className="mb-4 text-gray-300" />
-              <h3 className="text-xl font-medium text-gray-500">Chọn bệnh nhân để nhập sinh hiệu</h3>
+            <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-8">
+              <Activity size={56} className="mb-4 text-slate-300" />
+              <h3 className="text-lg font-bold text-slate-600">Chọn bệnh nhân ở cột bên trái để nhập sinh hiệu</h3>
             </div>
           ) : (
             <div className="p-6 flex flex-col h-full">
               {/* Patient Header */}
-              <div className="flex items-start justify-between bg-teal-50 p-4 rounded-lg border border-teal-100 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-teal-50/80 p-4 rounded-2xl border border-teal-200/70 mb-5">
                 <div className="flex items-center">
-                  <div className="h-12 w-12 bg-teal-600 rounded-full flex items-center justify-center text-white font-bold text-xl mr-4">
+                  <div className="h-12 w-12 bg-teal-600 rounded-2xl flex items-center justify-center text-white font-black text-xl mr-3.5 shadow-xs">
                     {selectedPatient.name.charAt(0)}
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold text-gray-900">{selectedPatient.name}</h2>
-                    <p className="text-teal-700 text-sm font-medium">Mã BN: {selectedPatient.patientCode}</p>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg font-black text-slate-900">{selectedPatient.name}</h2>
+                      {selectedPatient.queueNumber && (
+                        <span className="font-mono text-xs font-black px-2.5 py-0.5 rounded-lg bg-blue-600 text-white">
+                          STT {selectedPatient.queueNumber}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-teal-700 text-xs font-bold font-mono">Mã BN: {selectedPatient.patientCode}</p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm text-gray-500">Lý do khám</p>
-                  <p className="font-medium text-gray-900">{selectedPatient.reason}</p>
-                </div>
+                {bmiValue && (
+                  <div className="px-3.5 py-2 rounded-xl bg-white border border-teal-200 text-right">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase">Chỉ số BMI tự tính</div>
+                    <div className="text-base font-black text-teal-700">{bmiValue} kg/m²</div>
+                  </div>
+                )}
               </div>
 
               {/* Vitals Form */}
-              <h3 className="text-lg font-bold text-gray-900 mb-4 border-b pb-2">Chỉ số sinh hiệu</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+              <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-3 border-b border-slate-100 pb-2">Chỉ số sinh hiệu</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Huyết áp (mmHg)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Huyết áp (mmHg · Chuẩn 120/80)</label>
                   <div className="flex items-center space-x-2">
-                    <input type="number" name="bloodPressureSystolic" value={vitals.bloodPressureSystolic} onChange={handleInputChange} placeholder="Tâm thu" className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-teal-500 focus:border-teal-500" />
-                    <span className="text-gray-500 text-xl">/</span>
-                    <input type="number" name="bloodPressureDiastolic" value={vitals.bloodPressureDiastolic} onChange={handleInputChange} placeholder="Tâm trương" className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-teal-500 focus:border-teal-500" />
+                    <input type="number" name="bloodPressureSystolic" value={vitals.bloodPressureSystolic} onChange={handleInputChange} placeholder="120" className={`w-full border rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-teal-500 ${Number(vitals.bloodPressureSystolic) >= 140 ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`} />
+                    <span className="text-slate-400 text-lg font-bold">/</span>
+                    <input type="number" name="bloodPressureDiastolic" value={vitals.bloodPressureDiastolic} onChange={handleInputChange} placeholder="80" className={`w-full border rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-teal-500 ${Number(vitals.bloodPressureDiastolic) >= 90 ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`} />
                   </div>
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nhịp tim (lần/phút)</label>
-                  <input type="number" name="heartRate" value={vitals.heartRate} onChange={handleInputChange} className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-teal-500 focus:border-teal-500" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nhịp tim (bpm · Chuẩn 60-100)</label>
+                  <input type="number" name="heartRate" placeholder="78" value={vitals.heartRate} onChange={handleInputChange} className={`w-full border rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-teal-500 ${Number(vitals.heartRate) > 100 || (vitals.heartRate && Number(vitals.heartRate) < 55) ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200'}`} />
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nhiệt độ (°C)</label>
-                  <input type="number" step="0.1" name="temperature" value={vitals.temperature} onChange={handleInputChange} className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-teal-500 focus:border-teal-500" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nhiệt độ (°C · Chuẩn 36.5-37.5)</label>
+                  <input type="number" step="0.1" name="temperature" placeholder="37.0" value={vitals.temperature} onChange={handleInputChange} className={`w-full border rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-teal-500 ${Number(vitals.temperature) >= 38 ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`} />
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">SpO2 (%)</label>
-                  <input type="number" name="spO2" value={vitals.spO2} onChange={handleInputChange} className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-teal-500 focus:border-teal-500" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">SpO2 (% · Chuẩn 95-100)</label>
+                  <input type="number" name="spO2" placeholder="98" value={vitals.spO2} onChange={handleInputChange} className={`w-full border rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-teal-500 ${vitals.spO2 && Number(vitals.spO2) < 95 ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`} />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Cân nặng (kg)</label>
-                  <input type="number" step="0.1" name="weight" value={vitals.weight} onChange={handleInputChange} className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-teal-500 focus:border-teal-500" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Cân nặng (kg)</label>
+                  <input type="number" step="0.1" name="weight" placeholder="55" value={vitals.weight} onChange={handleInputChange} className="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-teal-500" />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Chiều cao (cm)</label>
-                  <input type="number" name="height" value={vitals.height} onChange={handleInputChange} className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-teal-500 focus:border-teal-500" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Chiều cao (cm)</label>
+                  <input type="number" name="height" placeholder="165" value={vitals.height} onChange={handleInputChange} className="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-semibold focus:ring-2 focus:ring-teal-500" />
                 </div>
               </div>
 

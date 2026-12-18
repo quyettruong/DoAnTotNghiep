@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -31,6 +32,13 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     private record WindowCounter(long windowStartMs, AtomicInteger count) {}
 
     private final Map<String, WindowCounter> counters = new ConcurrentHashMap<>();
+
+    @Value("${app.security.trust-forwarded-headers:false}")
+    private boolean trustForwardedHeaders = false;
+
+    public void setTrustForwardedHeaders(boolean trustForwardedHeaders) {
+        this.trustForwardedHeaders = trustForwardedHeaders;
+    }
 
     @Override
     protected void doFilterInternal(
@@ -89,12 +97,14 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     }
 
     private String extractClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            int commaIdx = forwarded.indexOf(',');
-            String firstIp = (commaIdx > 0 ? forwarded.substring(0, commaIdx) : forwarded).trim();
-            if (!firstIp.isEmpty()) {
-                return firstIp;
+        if (trustForwardedHeaders) {
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                int commaIdx = forwarded.indexOf(',');
+                String firstIp = (commaIdx > 0 ? forwarded.substring(0, commaIdx) : forwarded).trim();
+                if (!firstIp.isEmpty()) {
+                    return firstIp;
+                }
             }
         }
         String remoteAddr = request.getRemoteAddr();

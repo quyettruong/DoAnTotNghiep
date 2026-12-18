@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { 
@@ -39,6 +39,7 @@ const DEFAULT_ROOMS = [
 
 const CheckInPage = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('APPOINTMENT'); // 'APPOINTMENT' | 'WALK_IN'
   
   // Appointment check-in states
@@ -756,20 +757,26 @@ const CheckInPage = () => {
             </div>
           </div>
           
-          <div className="flex gap-3">
+          <div className="flex flex-col sm:flex-row gap-2.5">
             <button 
               onClick={() => setShowSlipModal(true)}
-              className="flex-1 py-3 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 flex justify-center items-center space-x-2 text-sm transition-all"
+              className="flex-1 py-3 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 flex justify-center items-center space-x-2 text-xs transition-all"
             >
               <Printer className="w-4 h-4 text-blue-600" />
               <span>In Phiếu Khám</span>
             </button>
+            <button
+              onClick={() => navigate('/staff/triage')}
+              className="flex-1 py-3 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl transition-all shadow-md shadow-teal-500/20 text-xs flex justify-center items-center space-x-1.5"
+            >
+              <span>Đo Sinh Hiệu Ngay →</span>
+            </button>
             <button 
               onClick={resetForm}
-              className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all shadow-md shadow-blue-500/20 text-sm flex justify-center items-center space-x-2"
+              className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-all shadow-md shadow-blue-500/20 text-xs flex justify-center items-center space-x-2"
             >
               <RefreshCw className="w-4 h-4" />
-              <span>Tiếp Bệnh Nhân Khác</span>
+              <span>Tiếp BN Khác</span>
             </button>
           </div>
         </div>

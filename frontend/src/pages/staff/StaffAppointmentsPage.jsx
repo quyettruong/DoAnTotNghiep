@@ -141,7 +141,7 @@ export default function StaffAppointmentsPage() {
           </p>
         </div>
         <button
-          onClick={fetchAppointments}
+          onClick={() => fetchAppointments(false)}
           className="self-start sm:self-center flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl text-xs font-bold transition-colors"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Làm mới
@@ -269,7 +269,7 @@ export default function StaffAppointmentsPage() {
                               {noShowPredictions[apt.id].probability_percent}% · {noShowPredictions[apt.id].risk_level === 'HIGH' ? 'Cao' : noShowPredictions[apt.id].risk_level === 'MEDIUM' ? 'TB' : 'Thấp'}
                             </span>
                           </div>
-                        ) : (
+                        ) : (apt.status === 'PENDING' || apt.status === 'CONFIRMED') ? (
                           <button
                             onClick={() => handlePredictNoShow(apt.id)}
                             disabled={actionLoading === apt.id + '_ai'}
@@ -278,10 +278,21 @@ export default function StaffAppointmentsPage() {
                             <Sparkles size={12} />
                             <span>{actionLoading === apt.id + '_ai' ? '...' : 'Ước tính rủi ro'}</span>
                           </button>
+                        ) : (
+                          <span className="text-xs text-slate-300">—</span>
                         )}
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex gap-2">
+                          {apt.status === 'CHECKED_IN' && (
+                            <button
+                              onClick={() => navigate('/staff/triage')}
+                              className="flex items-center gap-1 px-3 py-1.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-xl text-xs font-bold hover:bg-teal-100 transition-colors whitespace-nowrap"
+                              title="Chuyển sang màn hình đo sinh hiệu Triage"
+                            >
+                              <span>Đo sinh hiệu →</span>
+                            </button>
+                          )}
                           {apt.status === 'CONFIRMED' && (
                             <button
                               onClick={() => navigate(`/staff/check-in?id=${apt.id}`)}

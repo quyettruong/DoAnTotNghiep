@@ -111,6 +111,9 @@ public class BillingService {
         double lab = request.getLabFee() != null ? request.getLabFee() : 0.0;
         double med = request.getMedicationFee() != null ? request.getMedicationFee() : 0.0;
         double discount = request.getDiscountAmount() != null ? request.getDiscountAmount() : 0.0;
+        if (consult < 0 || lab < 0 || med < 0 || discount < 0) {
+            throw new BadRequestException("Các khoản phí khám, xét nghiệm, thuốc và giảm trừ không được âm");
+        }
         double total = Math.max(0.0, consult + lab + med - discount);
 
         Invoice invoice = Invoice.builder()
@@ -166,14 +169,14 @@ public class BillingService {
     @Transactional
     public InvoiceResponse syncExaminationInvoiceById(Long examId) {
         Examination exam = examinationRepository.findById(examId)
-                .orElseThrow(() -> new RuntimeException("Examination not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Examination not found"));
         return syncExaminationInvoice(exam);
     }
 
     @Transactional
     public InvoiceResponse syncExaminationInvoice(Examination exam) {
         if (exam == null) {
-            throw new RuntimeException("Examination must not be null");
+            throw new BadRequestException("Examination must not be null");
         }
 
         Appointment appointment = (exam.getQueueTicket() != null && exam.getQueueTicket().getCheckIn() != null)
@@ -326,7 +329,7 @@ public class BillingService {
     @Transactional
     public InvoiceResponse applyDiscount(Long invoiceId, DiscountRequest request) {
         Invoice invoice = invoiceRepository.findById(invoiceId)
-                .orElseThrow(() -> new RuntimeException("Invoice not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
 
         double consult = invoice.getConsultationFee() != null ? invoice.getConsultationFee() : 0.0;
         double lab = invoice.getLabFee() != null ? invoice.getLabFee() : 0.0;
@@ -388,7 +391,7 @@ public class BillingService {
     @Transactional
     public void addLabFeeToInvoice(Long invoiceId, Long labOrderId, String testName, Double price) {
         Invoice invoice = invoiceRepository.findById(invoiceId)
-                .orElseThrow(() -> new RuntimeException("Invoice not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
 
         InvoiceItem item = InvoiceItem.builder()
                 .invoice(invoice)
@@ -410,7 +413,7 @@ public class BillingService {
     @Transactional
     public void addMedicationFeeToInvoice(Long invoiceId, Long prescriptionItemId, String medName, Integer qty, Double unitPrice) {
         Invoice invoice = invoiceRepository.findById(invoiceId)
-                .orElseThrow(() -> new RuntimeException("Invoice not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
 
         Double total = qty * unitPrice;
         InvoiceItem item = InvoiceItem.builder()
@@ -468,6 +471,19 @@ public class BillingService {
             throw new BadRequestException("Số tiền thanh toán vượt quá số tiền còn lại cần thu");
         }
 
+        if (isPatientCaller) {
+            if (invoice.getStatus() == InvoiceStatus.PENDING_CONFIRMATION) {
+                throw new BadRequestException("Yêu cầu xác nhận chuyển khoản VietQR đã được gửi trước đó. Vui lòng chờ thu ngân đối soát.");
+            }
+            invoice.setStatus(InvoiceStatus.PENDING_CONFIRMATION);
+            invoice.setPaymentMethod(PaymentMethod.TRANSFER);
+            String userNote = (request.getNotes() != null && !request.getNotes().isBlank())
+                    ? request.getNotes().trim()
+                    : "Bệnh nhân báo đã chuyển khoản VietQR — chờ thu ngân đối soát";
+            invoice.setNotes(userNote);
+            return mapToResponse(invoiceRepository.save(invoice));
+        }
+
         invoice.setPaidAmount(paid + request.getAmount());
         if (invoice.getPaidAmount() >= total) {
             invoice.setStatus(InvoiceStatus.PAID);
@@ -476,9 +492,7 @@ public class BillingService {
             invoice.setStatus(InvoiceStatus.PARTIAL);
         }
 
-        if (isPatientCaller) {
-            invoice.setPaymentMethod(PaymentMethod.TRANSFER);
-        } else if (request.getPaymentMethod() != null) {
+        if (request.getPaymentMethod() != null) {
             invoice.setPaymentMethod(request.getPaymentMethod());
         }
 
@@ -491,14 +505,14 @@ public class BillingService {
 
     public List<InvoiceResponse> getInvoicesByPatient(Long patientId) {
         Patient patient = patientRepository.findById(patientId)
-                .orElseThrow(() -> new RuntimeException("Patient not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bệnh nhân"));
         return invoiceRepository.findByPatientOrderByCreatedAtDesc(patient)
                 .stream().map(this::mapToResponse).collect(Collectors.toList());
     }
 
     public List<InvoiceResponse> getMyInvoices(String username) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
         Patient patient = patientRepository.findByUser(user).orElse(null);
         if (patient == null) {
             return List.of();
@@ -513,20 +527,21 @@ public class BillingService {
     }
 
     public List<InvoiceResponse> getUnpaidInvoices() {
-        return invoiceRepository.findByStatus(InvoiceStatus.UNPAID)
+        return invoiceRepository.findByStatusIn(List.of(InvoiceStatus.UNPAID, InvoiceStatus.PARTIAL, InvoiceStatus.PENDING_CONFIRMATION))
                 .stream().map(this::mapToResponse).collect(Collectors.toList());
     }
 
     public InvoiceResponse getInvoiceByAppointment(Long appointmentId) {
         Appointment appointment = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new RuntimeException("Appointment not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch hẹn"));
         Invoice invoice = invoiceRepository.findByAppointment(appointment)
-                .orElseThrow(() -> new RuntimeException("Invoice not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn cho lịch hẹn này"));
         return mapToResponse(invoice);
     }
 
     public InvoiceResponse getInvoiceById(Long invoiceId) {
-        return mapToResponse(invoiceRepository.findById(invoiceId).orElseThrow(() -> new RuntimeException("Invoice not found")));
+        return mapToResponse(invoiceRepository.findById(invoiceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn")));
     }
 
     @Transactional
@@ -546,6 +561,8 @@ public class BillingService {
             } else if (paid >= total && total > 0) {
                 invoice.setStatus(InvoiceStatus.PAID);
                 if (invoice.getPaidAt() == null) invoice.setPaidAt(LocalDateTime.now());
+            } else if (invoice.getStatus() == InvoiceStatus.PENDING_CONFIRMATION) {
+                // Preserve pending transfer confirmation status until cashier reconciles
             } else if (paid > 0 && paid < total) {
                 invoice.setStatus(InvoiceStatus.PARTIAL);
             } else {
@@ -565,7 +582,7 @@ public class BillingService {
         return result;
     }
 
-    private String generateInvoiceNumber() {
+    private synchronized String generateInvoiceNumber() {
         String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         LocalDateTime start = LocalDate.now().atStartOfDay();
         LocalDateTime end = LocalDate.now().atTime(23, 59, 59);
@@ -584,7 +601,12 @@ public class BillingService {
             }
         }
 
-        return String.format("INV-%s-%05d", dateStr, seq);
+        String candidate = String.format("INV-%s-%05d", dateStr, seq);
+        if (invoiceRepository.findByInvoiceNumber(candidate).isPresent()) {
+            String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 5).toUpperCase();
+            return "INV-" + dateStr + "-" + suffix;
+        }
+        return candidate;
     }
 
     private InvoiceResponse mapToResponse(Invoice invoice) {
