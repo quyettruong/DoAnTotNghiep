@@ -30,10 +30,10 @@ public class DrugInteraction {
     @Column(nullable = false)
     private String title;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)", nullable = false)
+    @Column(length = 10000, nullable = false)
     private String description;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(length = 10000)
     private String clinicalAdvice;
 
     @Builder.Default

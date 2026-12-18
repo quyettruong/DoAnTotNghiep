@@ -30,10 +30,10 @@ public class Patient {
     private String gender;
     private String address;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(length = 10000)
     private String allergies;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(length = 10000)
     private String medicalHistory;
 
     private String bloodType;

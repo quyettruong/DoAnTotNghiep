@@ -18,7 +18,7 @@ public class SystemSetting {
     @Column(length = 100)
     private String settingKey;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(length = 10000)
     private String settingValue;
 
     private LocalDateTime updatedAt;

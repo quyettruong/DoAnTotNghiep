@@ -29,7 +29,7 @@ spring:
       hibernate:
         format_sql: false
         dialect: ${DB_DIALECT:org.hibernate.dialect.SQLServerDialect}
-        use_nationalized_character_data: true
+        use_nationalized_character_data: ${DB_USE_NATIONALIZED:true}
         default_batch_fetch_size: 30
         jdbc:
           batch_size: 25

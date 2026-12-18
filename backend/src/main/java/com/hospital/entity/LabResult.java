@@ -24,7 +24,7 @@ public class LabResult {
 
     private String resultValue;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(length = 10000)
     private String resultText;
 
     @Builder.Default
