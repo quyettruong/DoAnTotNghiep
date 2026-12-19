@@ -17,6 +17,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import useAutoRefresh from '../../hooks/useAutoRefresh';
+import AuthorizedAttachment from '../../components/common/AuthorizedAttachment';
 
 const LabOrdersPage = () => {
   const location = useLocation();
@@ -469,22 +470,11 @@ const LabOrdersPage = () => {
               </button>
             </div>
             <div className="p-6 bg-slate-950 flex flex-col items-center justify-center max-h-[75vh] overflow-auto">
-              {isPdf(previewAttachment.attachmentUrl) ? (
-                <a
-                  href={previewAttachment.attachmentUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-5 py-3 bg-blue-600 text-white rounded-xl font-bold text-xs inline-flex items-center gap-2"
-                >
-                  <FileText size={16} /> Mở tệp PDF kết quả trong tab mới <ExternalLink size={14} />
-                </a>
-              ) : (
-                <img
-                  src={previewAttachment.attachmentUrl}
-                  alt={previewAttachment.testName}
-                  className="max-h-[65vh] object-contain rounded-xl"
-                />
-              )}
+              <AuthorizedAttachment
+                url={previewAttachment.attachmentUrl}
+                alt={previewAttachment.testName}
+                className="max-h-[65vh] object-contain rounded-xl"
+              />
             </div>
           </div>
         </div>

@@ -18,6 +18,8 @@ services:
     dockerContext: ./AI
     healthCheckPath: /health
     envVars:
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
       - key: APP_ENV
         value: production
       - key: AI_REQUIRE_INTERNAL_KEY
@@ -35,6 +37,8 @@ services:
     dockerContext: ./backend
     healthCheckPath: /api/health
     envVars:
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
       - key: SPRING_PROFILES_ACTIVE
         value: render
       - key: DB_HOST

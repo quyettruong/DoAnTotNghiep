@@ -137,7 +137,7 @@ const Navbar = ({ toggleSidebar }) => {
     loadRoleAlerts();
     const alertInterval = setInterval(() => {
       if (!document.hidden) loadRoleAlerts();
-    }, 5000);
+    }, 15000);
     window.addEventListener('focus', loadRoleAlerts);
     return () => {
       mounted = false;

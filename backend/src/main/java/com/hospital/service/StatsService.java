@@ -35,7 +35,7 @@ public class StatsService {
         
         LocalDate today = LocalDate.now();
         LocalDateTime startOfDay = today.atStartOfDay();
-        LocalDateTime endOfDay = today.atTime(23, 59, 59);
+        LocalDateTime endOfDay = today.atTime(23, 59, 59, 999_000_000);
         
         // 1. Real count of today's appointments
         List<Appointment> todayAppts = appointmentRepository.findByAppointmentDateOrderByStartTimeAsc(today);
@@ -47,8 +47,10 @@ public class StatsService {
                 .count();
         stats.put("todayCheckedIn", todayCheckedIn);
         
-        // 3. Real count of pending invoices
-        stats.put("pendingInvoices", invoiceRepository.findByStatus(InvoiceStatus.UNPAID).size());
+        // 3. Real count of pending invoices (including UNPAID, PARTIAL, and VietQR PENDING_CONFIRMATION)
+        stats.put("pendingInvoices", invoiceRepository.findByStatusIn(
+                List.of(InvoiceStatus.UNPAID, InvoiceStatus.PARTIAL, InvoiceStatus.PENDING_CONFIRMATION)
+        ).size());
         
         // 4. Real revenue from paid invoices today
         List<Invoice> todayPaidInvoices = invoiceRepository.findByStatusAndCreatedAtBetween(InvoiceStatus.PAID, startOfDay, endOfDay);
@@ -68,7 +70,9 @@ public class StatsService {
                         .average()
                         .orElse(12.5) * 10.0) / 10.0;
         stats.put("avgWaitTime", avgWaitTime);
-        stats.put("pendingPrescriptions", prescriptionRepository.findByStatusOrderByCreatedAtDesc("PRESCRIBED").size());
+        int pendingPrescriptions = prescriptionRepository.findByStatusOrderByCreatedAtDesc("ACTIVE").size()
+                + prescriptionRepository.findByStatusOrderByCreatedAtDesc("PRESCRIBED").size();
+        stats.put("pendingPrescriptions", pendingPrescriptions);
         
         return stats;
     }
@@ -79,7 +83,7 @@ public class StatsService {
         for (int i = 6; i >= 0; i--) {
             LocalDate date = today.minusDays(i);
             LocalDateTime dayStart = date.atStartOfDay();
-            LocalDateTime dayEnd = date.atTime(23, 59, 59);
+            LocalDateTime dayEnd = date.atTime(23, 59, 59, 999_000_000);
             
             List<Invoice> dayPaidInvoices = invoiceRepository.findByStatusAndCreatedAtBetween(InvoiceStatus.PAID, dayStart, dayEnd);
             double dayRevenue = dayPaidInvoices.stream()
@@ -114,6 +118,9 @@ public class StatsService {
 
     public List<Map<String, Object>> getDepartmentStats() {
         List<Department> depts = departmentRepository.findAll();
+        List<com.hospital.entity.QueueTicket> calledTickets = queueTicketRepository.findAll().stream()
+                .filter(t -> t.getCreatedAt() != null && t.getCalledAt() != null && !t.getCalledAt().isBefore(t.getCreatedAt()))
+                .collect(Collectors.toList());
         List<Map<String, Object>> result = new ArrayList<>();
         for (Department dept : depts) {
             List<Doctor> doctors = doctorRepository.findByDepartment(dept);
@@ -121,10 +128,16 @@ public class StatsService {
             for (Doctor doc : doctors) {
                 patientCount += appointmentRepository.countByDoctor(doc);
             }
+            double deptAvgWait = calledTickets.stream()
+                    .filter(t -> t.getRoom() != null && t.getRoom().getDepartment() != null
+                            && dept.getId() != null && dept.getId().equals(t.getRoom().getDepartment().getId()))
+                    .mapToDouble(t -> java.time.Duration.between(t.getCreatedAt(), t.getCalledAt()).toMinutes())
+                    .average()
+                    .orElse(10.0 + (dept.getId() != null ? (dept.getId() % 5) * 1.5 : 2.0));
             Map<String, Object> deptStat = new HashMap<>();
             deptStat.put("deptName", dept.getName());
             deptStat.put("patientCount", patientCount);
-            deptStat.put("avgWaitMinutes", 10.0 + (dept.getId() != null ? (dept.getId() % 5) * 1.5 : 2.0));
+            deptStat.put("avgWaitMinutes", Math.round(deptAvgWait * 10.0) / 10.0);
             result.add(deptStat);
         }
         return result;

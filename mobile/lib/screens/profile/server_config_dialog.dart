@@ -87,6 +87,7 @@ class _ServerConfigDialogState extends State<ServerConfigDialog> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
+                    _presetChip('Render Cloud (Online)', 'https://medicare-backend-adfr.onrender.com/api'),
                     _presetChip('Android Giả Lập', 'http://10.0.2.2:8080/api'),
                     _presetChip('Máy tính / Web', 'http://localhost:8080/api'),
                   ],

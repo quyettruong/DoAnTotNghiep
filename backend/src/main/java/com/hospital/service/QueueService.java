@@ -102,8 +102,7 @@ public class QueueService {
         }
         LocalDate today = LocalDate.now();
 
-        int currentCount = queueTicketRepository.countByQueueDateAndRoom(today, room);
-        String queueNumber = String.format("A%03d", currentCount + 1);
+        String queueNumber = generateNextQueueNumber("A", today, room);
 
         QueueTicket ticket = QueueTicket.builder()
                 .checkIn(checkIn)
@@ -189,15 +188,14 @@ public class QueueService {
         }
 
         LocalDate today = LocalDate.now();
-        int currentCount = queueTicketRepository.countByQueueDateAndRoom(today, room);
-        String queueNumber = String.format("W%03d", currentCount + 1);
+        String queueNumber = generateNextQueueNumber("W", today, room);
 
         Appointment appointment = Appointment.builder()
                 .patient(patient)
                 .doctor(doctor)
                 .appointmentDate(today)
                 .startTime(java.time.LocalTime.now())
-                .status(com.hospital.entity.enums.AppointmentStatus.CONFIRMED)
+                .status(com.hospital.entity.enums.AppointmentStatus.CHECKED_IN)
                 .reason(request.getReason() != null ? request.getReason() : "Tiếp nhận khám vãng lai")
                 .build();
         appointment = appointmentRepository.save(appointment);
@@ -248,8 +246,15 @@ public class QueueService {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
 
-        return queueTicketRepository.findByQueueDateAndRoomOrderByCreatedAtAsc(date, room)
-                .stream().map(this::mapToResponse).collect(Collectors.toList());
+        List<QueueTicket> tickets = queueTicketRepository.findByQueueDateAndRoomOrderByCreatedAtAsc(date, room);
+        if ("PRIORITY".equalsIgnoreCase(queueMode)) {
+            tickets = tickets.stream()
+                    .sorted(Comparator.comparingInt((QueueTicket t) -> t.getStatus() == QueueStatus.WAITING ? t.getPriorityScore() : Integer.MAX_VALUE)
+                            .reversed()
+                            .thenComparing(QueueTicket::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .collect(Collectors.toList());
+        }
+        return tickets.stream().map(this::mapToResponse).collect(Collectors.toList());
     }
 
     public List<QueueTicketResponse> getQueueByDoctor(String username, LocalDate date) {
@@ -286,6 +291,14 @@ public class QueueService {
         if (tickets.isEmpty()) {
             List<QueueTicket> unassigned = queueTicketRepository.findUnassignedWaitingTickets(
                     LocalDate.now(), QueueStatus.WAITING);
+            if (doctor.getDepartment() != null) {
+                Long deptId = doctor.getDepartment().getId();
+                unassigned = unassigned.stream()
+                        .filter(t -> t.getRoom() != null
+                                && t.getRoom().getDepartment() != null
+                                && deptId.equals(t.getRoom().getDepartment().getId()))
+                        .collect(Collectors.toList());
+            }
             if (!unassigned.isEmpty()) {
                 QueueTicket picked = unassigned.get(0);
                 picked.setDoctor(doctor);
@@ -305,8 +318,8 @@ public class QueueService {
                 queueTicketRepository.save(t);
             }
             nextTicket = tickets.stream()
-                .max(Comparator.comparing(QueueTicket::getPriorityScore)
-                .thenComparing(t -> t.getCreatedAt().getNano() * -1)) // then older
+                .max(Comparator.comparingInt(QueueTicket::getPriorityScore)
+                    .thenComparing(QueueTicket::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .orElse(tickets.get(0));
         } else {
             nextTicket = tickets.get(0);
@@ -334,26 +347,38 @@ public class QueueService {
         ticket.setStartedAt(LocalDateTime.now());
         
         QueueTicket examinationTicket = ticket;
-        examinationRepository.findByQueueTicket(examinationTicket)
-                .orElseGet(() -> {
-                    CheckIn ci = examinationTicket.getCheckIn();
-                    Appointment appt = ci != null ? ci.getAppointment() : null;
-                    String bp = (ci != null && ci.getBloodPressureSystolic() != null && ci.getBloodPressureDiastolic() != null)
-                            ? ci.getBloodPressureSystolic() + "/" + ci.getBloodPressureDiastolic()
-                            : null;
-                    return examinationRepository.save(Examination.builder()
-                            .queueTicket(examinationTicket)
-                            .doctor(examinationTicket.getDoctor())
-                            .patient(appt != null ? appt.getPatient() : null)
-                            .symptoms(appt != null ? appt.getReason() : null)
-                            .bloodPressure(bp)
-                            .heartRate(ci != null ? ci.getHeartRate() : null)
-                            .temperature(ci != null ? ci.getTemperature() : null)
-                            .weight(ci != null ? ci.getWeight() : null)
-                            .height(ci != null ? ci.getHeight() : null)
-                            .startedAt(LocalDateTime.now())
-                            .build());
-                });
+        Examination linkedExam = examinationRepository.findByQueueTicket(examinationTicket).orElse(null);
+        if (linkedExam == null && Boolean.TRUE.equals(examinationTicket.getIsReturnPatient()) && examinationTicket.getCheckIn() != null) {
+            for (QueueTicket prev : queueTicketRepository.findAllByCheckIn(examinationTicket.getCheckIn())) {
+                if (!prev.getId().equals(examinationTicket.getId())) {
+                    Examination existing = examinationRepository.findByQueueTicket(prev).orElse(null);
+                    if (existing != null) {
+                        existing.setQueueTicket(examinationTicket);
+                        linkedExam = examinationRepository.save(existing);
+                        break;
+                    }
+                }
+            }
+        }
+        if (linkedExam == null) {
+            CheckIn ci = examinationTicket.getCheckIn();
+            Appointment appt = ci != null ? ci.getAppointment() : null;
+            String bp = (ci != null && ci.getBloodPressureSystolic() != null && ci.getBloodPressureDiastolic() != null)
+                    ? ci.getBloodPressureSystolic() + "/" + ci.getBloodPressureDiastolic()
+                    : null;
+            examinationRepository.save(Examination.builder()
+                    .queueTicket(examinationTicket)
+                    .doctor(examinationTicket.getDoctor())
+                    .patient(appt != null ? appt.getPatient() : null)
+                    .symptoms(appt != null ? appt.getReason() : null)
+                    .bloodPressure(bp)
+                    .heartRate(ci != null ? ci.getHeartRate() : null)
+                    .temperature(ci != null ? ci.getTemperature() : null)
+                    .weight(ci != null ? ci.getWeight() : null)
+                    .height(ci != null ? ci.getHeight() : null)
+                    .startedAt(LocalDateTime.now())
+                    .build());
+        }
         
         ticket = queueTicketRepository.save(ticket);
         webSocketController.broadcastQueueUpdate(ticket.getRoom().getId(), mapToResponse(ticket));
@@ -498,6 +523,31 @@ public class QueueService {
                 .calledAt(ticket.getCalledAt())
                 .createdAt(ticket.getCreatedAt())
                 .build();
+    }
+
+    public void broadcastTicketUpdate(QueueTicket ticket) {
+        if (ticket != null && ticket.getRoom() != null) {
+            webSocketController.broadcastQueueUpdate(ticket.getRoom().getId(), mapToResponse(ticket));
+        }
+    }
+
+    private synchronized String generateNextQueueNumber(String prefix, LocalDate date, Room room) {
+        List<QueueTicket> existing = queueTicketRepository.findByQueueDateAndRoomOrderByCreatedAtAsc(date, room);
+        int maxSeq = 0;
+        for (QueueTicket t : existing) {
+            String num = t.getQueueNumber();
+            if (num != null && num.startsWith(prefix)) {
+                String digits = num.substring(prefix.length()).replaceAll("[^0-9].*$", "");
+                if (!digits.isEmpty()) {
+                    try {
+                        maxSeq = Math.max(maxSeq, Integer.parseInt(digits));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        int nextSeq = Math.max(maxSeq, queueTicketRepository.countByQueueDateAndRoom(date, room)) + 1;
+        return String.format("%s%03d", prefix, nextSeq);
     }
 
     private void requireAssignedDoctor(QueueTicket ticket, String username) {

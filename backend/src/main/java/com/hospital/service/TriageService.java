@@ -5,6 +5,7 @@ import com.hospital.dto.TriageRequest;
 import com.hospital.entity.CheckIn;
 import com.hospital.entity.QueueTicket;
 import com.hospital.entity.enums.TriageLevel;
+import com.hospital.exception.ResourceNotFoundException;
 import com.hospital.repository.CheckInRepository;
 import com.hospital.repository.QueueTicketRepository;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +32,7 @@ public class TriageService {
     @Transactional
     public CheckInResponse recordTriage(Long checkInId, TriageRequest request, String nurseUsername) {
         CheckIn checkIn = checkInRepository.findById(checkInId)
-                .orElseThrow(() -> new RuntimeException("CheckIn not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("CheckIn not found"));
 
         checkIn.setBloodPressureSystolic(request.getBloodPressureSystolic());
         checkIn.setBloodPressureDiastolic(request.getBloodPressureDiastolic());
@@ -48,11 +49,12 @@ public class TriageService {
 
         checkInRepository.save(checkIn);
 
-        // Update corresponding QueueTicket
+        // Update corresponding QueueTicket and notify room displays in real time
         queueTicketRepository.findAllByCheckIn(checkIn).forEach(ticket -> {
             ticket.setTriageLevel(level);
             ticket.setPriorityScore(queuePriorityService.calculatePriorityScore(ticket));
-            queueTicketRepository.save(ticket);
+            QueueTicket savedTicket = queueTicketRepository.save(ticket);
+            queueService.broadcastTicketUpdate(savedTicket);
         });
 
         return mapToResponse(checkIn);

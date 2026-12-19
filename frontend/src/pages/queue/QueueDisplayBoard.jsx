@@ -25,7 +25,7 @@ const QueueDisplayBoard = () => {
         const deptRes = await api.get('/api/departments');
         const depts = Array.isArray(deptRes) ? deptRes : (deptRes?.data || []);
         const roomLists = await Promise.all(
-          depts.slice(0, 6).map(d => api.get(`/api/departments/${d.id}/rooms`).catch(() => ({ data: [] })))
+          depts.map(d => api.get(`/api/departments/${d.id}/rooms`).catch(() => ({ data: [] })))
         );
         const allRooms = roomLists.flatMap((r, idx) => {
           const arr = Array.isArray(r) ? r : (r?.data || []);
@@ -63,7 +63,7 @@ const QueueDisplayBoard = () => {
     fetchQueue();
   }, [roomId]);
 
-  useAutoRefresh(fetchQueue, 2000, [roomId, previousCallingId]);
+  useAutoRefresh(fetchQueue, 3000, [roomId, previousCallingId]);
 
   const playBeep = () => {
     try {
@@ -80,6 +80,9 @@ const QueueDisplayBoard = () => {
       
       oscillator.start();
       oscillator.stop(audioCtx.currentTime + 0.5);
+      oscillator.onended = () => {
+        audioCtx.close().catch(() => {});
+      };
     } catch (e) {}
   };
 

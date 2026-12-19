@@ -287,4 +287,25 @@ class BillingServiceTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> billingService.getInvoiceById(9999L))
                 .isInstanceOf(com.hospital.exception.ResourceNotFoundException.class);
     }
+
+    @Test
+    @DisplayName("8. Chặn thay đổi mức giảm trừ BHYT trên hóa đơn đã thanh toán PAID")
+    void testApplyDiscount_RejectsAlreadyPaidInvoice() {
+        Invoice paidInvoice = Invoice.builder()
+                .id(700L)
+                .invoiceNumber("INV-20261219-00001")
+                .patient(patient)
+                .consultationFee(150000.0)
+                .totalAmount(150000.0)
+                .paidAmount(150000.0)
+                .status(InvoiceStatus.PAID)
+                .build();
+
+        when(invoiceRepository.findById(700L)).thenReturn(Optional.of(paidInvoice));
+        DiscountRequest req = DiscountRequest.builder().discountPercent(80.0).build();
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> billingService.applyDiscount(700L, req))
+                .isInstanceOf(com.hospital.exception.BadRequestException.class)
+                .hasMessageContaining("đã thanh toán");
+    }
 }

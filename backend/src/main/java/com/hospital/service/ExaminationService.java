@@ -38,13 +38,35 @@ public class ExaminationService {
         Doctor doctor = doctorRepository.findByUser(user)
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
 
-        Examination exam = examinationRepository.findByQueueTicket(ticket)
-                .orElseGet(() -> Examination.builder()
-                        .queueTicket(ticket)
-                        .doctor(doctor)
-                        .patient(ticket.getCheckIn().getAppointment().getPatient())
-                        .startedAt(LocalDateTime.now())
-                        .build());
+        if (ticket.getDoctor() != null && !ticket.getDoctor().getId().equals(doctor.getId())
+                && user.getRole() == com.hospital.entity.enums.Role.DOCTOR) {
+            throw new BadRequestException("Phiếu khám này đã được phân công cho bác sĩ khác");
+        }
+
+        Examination exam = examinationRepository.findByQueueTicket(ticket).orElse(null);
+        if (exam == null && Boolean.TRUE.equals(ticket.getIsReturnPatient()) && ticket.getCheckIn() != null) {
+            for (QueueTicket prev : queueTicketRepository.findAllByCheckIn(ticket.getCheckIn())) {
+                if (!prev.getId().equals(ticket.getId())) {
+                    Examination existing = examinationRepository.findByQueueTicket(prev).orElse(null);
+                    if (existing != null) {
+                        existing.setQueueTicket(ticket);
+                        exam = existing;
+                        break;
+                    }
+                }
+            }
+        }
+        if (exam == null) {
+            Patient ticketPatient = (ticket.getCheckIn() != null && ticket.getCheckIn().getAppointment() != null)
+                    ? ticket.getCheckIn().getAppointment().getPatient()
+                    : null;
+            exam = Examination.builder()
+                    .queueTicket(ticket)
+                    .doctor(doctor)
+                    .patient(ticketPatient)
+                    .startedAt(LocalDateTime.now())
+                    .build();
+        }
 
         if (ticket.getStatus() == com.hospital.entity.enums.QueueStatus.WAITING
                 || ticket.getStatus() == com.hospital.entity.enums.QueueStatus.CALLED) {

@@ -66,9 +66,10 @@ public class LabOrderController {
     @PreAuthorize("hasAnyRole('LAB_TECHNICIAN', 'DOCTOR', 'ADMIN')")
     @Operation(summary = "Submit result")
     public ResponseEntity<ApiResponse<LabOrderResponse>> submitResult(
-            @PathVariable Long id, @RequestBody LabResultRequest request) {
+            @PathVariable Long id, @RequestBody LabResultRequest request, Authentication authentication) {
+        String actor = authentication != null ? authentication.getName() : null;
         return ResponseEntity.ok(ApiResponse.success(
-                labOrderService.submitResult(id, request)));
+                labOrderService.submitResult(id, request, actor)));
     }
 
     @GetMapping("/doctor")

@@ -7,6 +7,7 @@ import com.hospital.exception.BadRequestException;
 import com.hospital.exception.ResourceNotFoundException;
 import com.hospital.repository.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class LabOrderService {
@@ -82,6 +84,11 @@ public class LabOrderService {
 
     @Transactional
     public LabOrderResponse submitResult(Long orderId, LabResultRequest req) {
+        return submitResult(orderId, req, null);
+    }
+
+    @Transactional
+    public LabOrderResponse submitResult(Long orderId, LabResultRequest req, String labUsername) {
         if (req == null
                 || ((req.getResultValue() == null || req.getResultValue().isBlank())
                 && (req.getResultText() == null || req.getResultText().isBlank()))) {
@@ -102,6 +109,9 @@ public class LabOrderService {
         if (req.getAttachmentUrl() != null && !req.getAttachmentUrl().isBlank()) {
             result.setAttachmentUrl(req.getAttachmentUrl().trim());
         }
+        if (labUsername != null && !labUsername.isBlank()) {
+            userRepository.findByUsername(labUsername).ifPresent(result::setPerformedBy);
+        }
         result.setVerifiedAt(LocalDateTime.now());
         labResultRepository.save(result);
 
@@ -111,8 +121,9 @@ public class LabOrderService {
             if (allCompleted && order.getExamination().getQueueTicket() != null) {
                 try {
                     queueService.requeueAfterLabResults(order.getExamination().getId());
-                } catch (Exception ignored) {
-                    // Ignore if ticket cannot be re-queued
+                } catch (Exception ex) {
+                    log.warn("Could not auto-requeue examination {} after lab completion: {}",
+                            order.getExamination().getId(), ex.getMessage());
                 }
             }
         }

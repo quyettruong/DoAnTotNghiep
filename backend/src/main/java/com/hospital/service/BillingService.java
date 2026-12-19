@@ -330,6 +330,9 @@ public class BillingService {
     public InvoiceResponse applyDiscount(Long invoiceId, DiscountRequest request) {
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn"));
+        if (invoice.getStatus() == InvoiceStatus.PAID || invoice.getStatus() == InvoiceStatus.CANCELLED) {
+            throw new BadRequestException("Không thể thay đổi mức giảm trừ BHYT trên hóa đơn đã thanh toán hoặc đã hủy");
+        }
 
         double consult = invoice.getConsultationFee() != null ? invoice.getConsultationFee() : 0.0;
         double lab = invoice.getLabFee() != null ? invoice.getLabFee() : 0.0;
@@ -573,7 +576,7 @@ public class BillingService {
 
     public Map<String, Double> getDailyRevenue(LocalDate date) {
         LocalDateTime start = date.atStartOfDay();
-        LocalDateTime end = date.atTime(23, 59, 59);
+        LocalDateTime end = date.atTime(23, 59, 59, 999_000_000);
         List<Invoice> invoices = invoiceRepository.findByStatusAndCreatedAtBetween(InvoiceStatus.PAID, start, end);
 
         double total = invoices.stream().mapToDouble(i -> i.getPaidAmount() != null ? i.getPaidAmount() : 0.0).sum();
@@ -585,7 +588,7 @@ public class BillingService {
     private synchronized String generateInvoiceNumber() {
         String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         LocalDateTime start = LocalDate.now().atStartOfDay();
-        LocalDateTime end = LocalDate.now().atTime(23, 59, 59);
+        LocalDateTime end = LocalDate.now().atTime(23, 59, 59, 999_000_000);
 
         String lastInvoiceNumber = invoiceRepository.findTopByCreatedAtBetweenOrderByInvoiceNumberDesc(start, end)
                 .map(Invoice::getInvoiceNumber)
