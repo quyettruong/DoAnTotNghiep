@@ -5,7 +5,7 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 function App() {
   return (
     <ErrorBoundary>
-      <Toaster position="top-right" />
+      <Toaster position="bottom-right" />
       <AppRoutes />
     </ErrorBoundary>
   );

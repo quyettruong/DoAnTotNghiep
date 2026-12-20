@@ -27,6 +27,7 @@ const DOSAGE_FORM_STYLES = {
   CREAM:     { label: 'Kem bôi',   bg: 'bg-pink-50',   text: 'text-pink-700' },
   OINTMENT:  { label: 'Thuốc mỡ',  bg: 'bg-orange-50', text: 'text-orange-700' },
   DROPS:     { label: 'Nhỏ giọt',  bg: 'bg-teal-50',   text: 'text-teal-700' },
+  INHALER:   { label: 'Xịt hít',   bg: 'bg-sky-50',    text: 'text-sky-700' },
   BOTTLE:    { label: 'Chai',      bg: 'bg-purple-50', text: 'text-purple-700' },
   POWDER:    { label: 'Gói bột',   bg: 'bg-amber-50',  text: 'text-amber-700' },
 };
@@ -80,7 +81,7 @@ const MedicationModal = ({ initialData, onClose, onSaved }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
         <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white px-6 py-4 flex items-center justify-between">
           <h2 className="font-bold text-base flex items-center gap-2">

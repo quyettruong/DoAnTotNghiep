@@ -487,7 +487,7 @@ const HistoryPage = () => {
                                   {dayjs(item.scheduledDate).format('dddd, DD/MM/YYYY')}
                                 </h3>
                                 <p className="text-xs text-blue-600 font-bold">
-                                  BS. {item.doctorName || 'Bác sĩ điều trị'}
+                                  {item.doctorName ? (item.doctorName.startsWith('BS.') ? item.doctorName : `BS. ${item.doctorName}`) : 'BS. Điều trị'}
                                 </p>
                               </div>
                             </div>

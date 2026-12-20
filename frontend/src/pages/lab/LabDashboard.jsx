@@ -207,7 +207,7 @@ const LabDashboard = () => {
                             {item.patientName} {item.patientCode ? `(${item.patientCode})` : ''}
                           </div>
                           <div className="text-xs text-slate-500 truncate">
-                            {item.testName} · BS. {item.doctorName || 'Điều trị'}
+                            {item.testName} · {item.doctorName ? (item.doctorName.startsWith('BS.') ? item.doctorName : `BS. ${item.doctorName}`) : 'BS. Điều trị'}
                           </div>
                         </div>
                       </div>

@@ -218,12 +218,12 @@ const BillingPage = () => {
 
   const getStatusBadge = (status) => {
     switch (status) {
-      case 'UNPAID': return <span className="bg-rose-100 text-rose-800 px-2.5 py-1 rounded-full text-xs font-bold border border-rose-200">CHƯA THU</span>;
-      case 'PENDING_CONFIRMATION': return <span className="bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full text-xs font-bold border border-blue-200">CHỜ ĐỐI SOÁT QR</span>;
-      case 'PARTIAL': return <span className="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full text-xs font-bold border border-amber-200">THU 1 PHẦN</span>;
-      case 'PAID': return <span className="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full text-xs font-bold border border-emerald-200">✓ ĐÃ THU</span>;
-      case 'CANCELLED': return <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full text-xs font-bold">ĐÃ HỦY</span>;
-      default: return <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full text-xs font-bold">{status}</span>;
+      case 'UNPAID': return <span className="inline-block whitespace-nowrap bg-rose-100 text-rose-800 px-2.5 py-1 rounded-full text-xs font-bold border border-rose-200">CHƯA THU</span>;
+      case 'PENDING_CONFIRMATION': return <span className="inline-block whitespace-nowrap bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full text-xs font-bold border border-blue-200">CHỜ ĐỐI SOÁT QR</span>;
+      case 'PARTIAL': return <span className="inline-block whitespace-nowrap bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full text-xs font-bold border border-amber-200">THU 1 PHẦN</span>;
+      case 'PAID': return <span className="inline-block whitespace-nowrap bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full text-xs font-bold border border-emerald-200">✓ ĐÃ THU</span>;
+      case 'CANCELLED': return <span className="inline-block whitespace-nowrap bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full text-xs font-bold">ĐÃ HỦY</span>;
+      default: return <span className="inline-block whitespace-nowrap bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full text-xs font-bold">{status}</span>;
     }
   };
 
@@ -384,25 +384,25 @@ const BillingPage = () => {
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-3 text-right font-semibold text-slate-900">
+                    <td className="py-3 px-3 text-right font-semibold text-slate-900 whitespace-nowrap">
                       {formatCurrency(inv.totalAmount)}
                     </td>
-                    <td className="py-3 px-3 text-right font-semibold text-emerald-600">
+                    <td className="py-3 px-3 text-right font-semibold text-emerald-600 whitespace-nowrap">
                       {formatCurrency(inv.paidAmount)}
                     </td>
-                    <td className="py-3 px-3 text-right font-black text-rose-600">
+                    <td className="py-3 px-3 text-right font-black text-rose-600 whitespace-nowrap">
                       {formatCurrency(inv.remainingAmount)}
                     </td>
-                    <td className="py-3 px-3 text-center">
+                    <td className="py-3 px-3 text-center whitespace-nowrap">
                       {getStatusBadge(inv.status)}
                     </td>
-                    <td className="py-3 px-3 text-center">
+                    <td className="py-3 px-3 text-center whitespace-nowrap">
                       <div className="flex items-center justify-center space-x-1.5">
                         {inv.status !== 'PAID' ? (
                           <button
                             type="button"
                             onClick={() => handlePayClick(inv)}
-                            className={`px-3 py-1.5 text-white rounded-lg font-bold text-xs transition-colors shadow-2xs ${
+                            className={`px-3 py-1.5 text-white rounded-lg font-bold text-xs transition-colors shadow-2xs whitespace-nowrap ${
                               inv.status === 'PENDING_CONFIRMATION'
                                 ? 'bg-emerald-600 hover:bg-emerald-700'
                                 : 'bg-blue-600 hover:bg-blue-700'
@@ -441,7 +441,7 @@ const BillingPage = () => {
 
       {/* ── MODAL 1: THU TIỀN, BHYT & XÁC NHẬN VIETQR ── */}
       {showPayModal && selectedInvoice && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 !mt-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
             <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
               <div>
@@ -553,7 +553,7 @@ const BillingPage = () => {
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('CASH')}
-                    className={`p-3 rounded-xl border text-center font-bold transition-all ${
+                    className={`p-3 rounded-xl border text-center font-bold transition-all focus:outline-none ${
                       paymentMethod === 'CASH'
                         ? 'bg-blue-50 border-blue-600 text-blue-700 ring-2 ring-blue-500/20'
                         : 'border-slate-200 hover:bg-slate-50 text-slate-700'
@@ -565,7 +565,7 @@ const BillingPage = () => {
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('TRANSFER')}
-                    className={`p-3 rounded-xl border text-center font-bold transition-all ${
+                    className={`p-3 rounded-xl border text-center font-bold transition-all focus:outline-none ${
                       paymentMethod === 'TRANSFER'
                         ? 'bg-cyan-50 border-cyan-600 text-cyan-800 ring-2 ring-cyan-500/20'
                         : 'border-slate-200 hover:bg-slate-50 text-slate-700'
@@ -577,7 +577,7 @@ const BillingPage = () => {
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('CARD')}
-                    className={`p-3 rounded-xl border text-center font-bold transition-all ${
+                    className={`p-3 rounded-xl border text-center font-bold transition-all focus:outline-none ${
                       paymentMethod === 'CARD'
                         ? 'bg-indigo-50 border-indigo-600 text-indigo-700 ring-2 ring-indigo-500/20'
                         : 'border-slate-200 hover:bg-slate-50 text-slate-700'
@@ -668,7 +668,7 @@ const BillingPage = () => {
 
       {/* ── MODAL 3: LẬP HÓA ĐƠN MỚI ── */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 !mt-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
             <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
               <h3 className="font-black text-base">Lập Hóa Đơn Viện Phí Mới</h3>

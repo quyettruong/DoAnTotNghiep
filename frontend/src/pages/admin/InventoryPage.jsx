@@ -4,6 +4,26 @@ import { Search, Plus, AlertTriangle, Pill, X, Save, RefreshCw, Calendar, CheckC
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
 
+const DOSAGE_LABELS = {
+  TABLET: 'Viên nén',
+  CAPSULE: 'Viên nang',
+  SYRUP: 'Siro',
+  INJECTION: 'Ống tiêm',
+  AMPOULE: 'Ống',
+  SOLUTION: 'Dung dịch',
+  CREAM: 'Kem bôi',
+  OINTMENT: 'Thuốc mỡ',
+  DROPS: 'Nhỏ giọt',
+  INHALER: 'Xịt hít',
+  BOTTLE: 'Chai',
+  POWDER: 'Gói bột',
+};
+
+const formatDosageForm = (form) => {
+  if (!form) return 'Viên nén';
+  return DOSAGE_LABELS[String(form).toUpperCase()] || form;
+};
+
 const InventoryPage = () => {
   const [inventory, setInventory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -478,7 +498,7 @@ const InventoryPage = () => {
                         {item.strength && <span className="ml-1 text-xs text-slate-400 font-normal">({item.strength})</span>}
                       </td>
                       <td className="py-4 px-4">
-                        <div className="text-slate-800 font-medium">{item.dosageForm || 'Viên nén'}</div>
+                        <div className="text-slate-800 font-medium">{formatDosageForm(item.dosageForm)}</div>
                         <div className="text-slate-400 text-xs">{item.genericName || item.activeIngredient || '---'}</div>
                       </td>
                       <td className="py-4 px-4">
@@ -535,7 +555,7 @@ const InventoryPage = () => {
 
       {/* Add Stock Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 !mt-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50">
               <div>
@@ -658,7 +678,7 @@ const InventoryPage = () => {
 
       {/* Quick Adjust Existing Lot Modal */}
       {editingLot && (
-        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 !mt-0 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden">
             <div className="flex justify-between items-center p-5 border-b border-slate-100 bg-slate-50">
               <div>

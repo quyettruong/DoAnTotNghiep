@@ -283,16 +283,16 @@ public class DataSeeder implements CommandLineRunner {
     private void seedLabTests() {
         if (labTestRepository.count() == 0) {
             labTestRepository.save(com.hospital.entity.LabTest.builder().code("CBC").name("Công thức máu (CBC)").category("BLOOD").price(120000.0).unit("G/L").normalRange("WBC 4.0-10.0, RBC 4.2-5.4").build());
-            labTestRepository.save(com.hospital.entity.LabTest.builder().code("GLU").name("Đường huyết (Glucose)").category("BLOOD").price(80000.0).unit("mmol/L").normalRange("3.9 - 6.4 mmol/L").build());
-            labTestRepository.save(com.hospital.entity.LabTest.builder().code("CHOL").name("Cholesterol toàn phần").category("BLOOD").price(95000.0).unit("mmol/L").normalRange("< 5.2 mmol/L").build());
-            labTestRepository.save(com.hospital.entity.LabTest.builder().code("CREA").name("Creatinine huyết thanh").category("BLOOD").price(85000.0).unit("µmol/L").normalRange("62 - 106 µmol/L").build());
-            labTestRepository.save(com.hospital.entity.LabTest.builder().code("GOT").name("Men gan AST/ALT (GOT/GPT)").category("BLOOD").price(110000.0).unit("U/L").normalRange("< 40 U/L").build());
+            labTestRepository.save(com.hospital.entity.LabTest.builder().code("GLU").name("Đường huyết (Glucose)").category("BIOCHEMISTRY").price(80000.0).unit("mmol/L").normalRange("3.9 - 6.4 mmol/L").build());
+            labTestRepository.save(com.hospital.entity.LabTest.builder().code("CHOL").name("Cholesterol toàn phần").category("BIOCHEMISTRY").price(95000.0).unit("mmol/L").normalRange("< 5.2 mmol/L").build());
+            labTestRepository.save(com.hospital.entity.LabTest.builder().code("CREA").name("Creatinine huyết thanh").category("BIOCHEMISTRY").price(85000.0).unit("µmol/L").normalRange("62 - 106 µmol/L").build());
+            labTestRepository.save(com.hospital.entity.LabTest.builder().code("GOT").name("Men gan AST/ALT (GOT/GPT)").category("BIOCHEMISTRY").price(110000.0).unit("U/L").normalRange("< 40 U/L").build());
             labTestRepository.save(com.hospital.entity.LabTest.builder().code("URINE").name("Tổng phân tích nước tiểu").category("URINE").price(90000.0).unit("pH / SG").normalRange("Âm tính, pH 5.0-7.5").build());
             // [Tạm thời comment dịch vụ Chẩn đoán hình ảnh X-Quang / Siêu âm]
             // labTestRepository.save(com.hospital.entity.LabTest.builder().code("XRAY").name("X-quang ngực thẳng").category("IMAGING").price(180000.0).unit("Hình ảnh").normalRange("Tim phổi trong giới hạn bình thường").build());
             // labTestRepository.save(com.hospital.entity.LabTest.builder().code("US").name("Siêu âm ổ bụng tổng quát").category("IMAGING").price(220000.0).unit("Hình ảnh").normalRange("Gan mật tụy lách thận bình thường").build());
-            labTestRepository.save(com.hospital.entity.LabTest.builder().code("HBA1C").name("Định lượng HbA1c").category("BLOOD").price(150000.0).unit("%").normalRange("4.0 - 5.6 %").build());
-            labTestRepository.save(com.hospital.entity.LabTest.builder().code("TSH").name("Hormone tuyến giáp TSH").category("BLOOD").price(180000.0).unit("mIU/L").normalRange("0.4 - 4.0 mIU/L").build());
+            labTestRepository.save(com.hospital.entity.LabTest.builder().code("HBA1C").name("Định lượng HbA1c").category("BIOCHEMISTRY").price(150000.0).unit("%").normalRange("4.0 - 5.6 %").build());
+            labTestRepository.save(com.hospital.entity.LabTest.builder().code("TSH").name("Hormone tuyến giáp TSH").category("BIOCHEMISTRY").price(180000.0).unit("mIU/L").normalRange("0.4 - 4.0 mIU/L").build());
         }
     }
 
@@ -505,6 +505,12 @@ public class DataSeeder implements CommandLineRunner {
                     case "TSH": test.setPrice(180000.0); test.setUnit("mIU/L"); test.setNormalRange("0.4 - 4.0 mIU/L"); break;
                     default: test.setPrice(100000.0); break;
                 }
+                changed = true;
+            }
+            String code = test.getCode() != null ? test.getCode().toUpperCase() : "";
+            if (List.of("GLU", "CHOL", "CREA", "GOT", "HBA1C", "TSH").contains(code)
+                    && !"BIOCHEMISTRY".equals(test.getCategory())) {
+                test.setCategory("BIOCHEMISTRY");
                 changed = true;
             }
             if (changed) {

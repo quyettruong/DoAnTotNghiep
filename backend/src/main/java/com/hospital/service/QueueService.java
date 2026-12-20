@@ -431,11 +431,14 @@ public class QueueService {
             return null;
         }
 
-        // If the original ticket is still actively being examined/waiting/called, mark return lab results & boost priority
+        // If the original ticket is still actively being examined/waiting/called, mark return lab results (-R) & boost priority
         if (originalTicket.getStatus() == QueueStatus.IN_EXAM
                 || originalTicket.getStatus() == QueueStatus.WAITING
                 || originalTicket.getStatus() == QueueStatus.CALLED) {
             originalTicket.setIsReturnPatient(true);
+            if (originalTicket.getQueueNumber() != null && !originalTicket.getQueueNumber().endsWith("-R")) {
+                originalTicket.setQueueNumber(originalTicket.getQueueNumber() + "-R");
+            }
             originalTicket.setUrgencyLevel(8);
             if ("PRIORITY".equalsIgnoreCase(queueMode)) {
                 originalTicket.setPriorityScore(queuePriorityService.calculatePriorityScore(originalTicket));

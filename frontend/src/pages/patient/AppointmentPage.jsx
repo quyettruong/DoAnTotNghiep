@@ -110,7 +110,7 @@ const AppointmentPage = () => {
   // User selections
   const [selectedDept, setSelectedDept] = useState(null);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(dayjs().add(1, 'day').format('YYYY-MM-DD'));
+  const [selectedDate, setSelectedDate] = useState(dayjs().format('YYYY-MM-DD'));
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [reason, setReason] = useState('');
   const [useInsurance, setUseInsurance] = useState(false);
@@ -198,6 +198,10 @@ const AppointmentPage = () => {
   };
 
   const fetchAvailableSlots = async (doctorId, date) => {
+    if (!doctorId || !date || !dayjs(date, 'YYYY-MM-DD', true).isValid()) {
+      setAvailableSlots([]);
+      return;
+    }
     try {
       setLoading(true);
       const res = await api.get(`/api/doctors/${doctorId}/schedules?date=${date}`);
@@ -241,8 +245,10 @@ const AppointmentPage = () => {
   const handleDateChange = (dateStr) => {
     setSelectedDate(dateStr);
     setSelectedSlot(null);
-    if (selectedDoctor) {
+    if (selectedDoctor && dateStr && dayjs(dateStr, 'YYYY-MM-DD', true).isValid()) {
       fetchAvailableSlots(selectedDoctor.id, dateStr);
+    } else if (!dateStr) {
+      setAvailableSlots([]);
     }
   };
 
@@ -351,12 +357,12 @@ const AppointmentPage = () => {
     d.description?.toLowerCase().includes(deptSearch.toLowerCase())
   );
 
-  // Sinh các ngày trong tuần tiếp theo để bệnh nhân bấm chọn nhanh
+  // Sinh các ngày từ Hôm nay trở đi để bệnh nhân bấm chọn nhanh (gồm khám trong ngày)
   const quickDates = Array.from({ length: 6 }).map((_, i) => {
-    const d = dayjs().add(i + 1, 'day');
+    const d = dayjs().add(i, 'day');
     return {
       dateStr: d.format('YYYY-MM-DD'),
-      dayName: i === 0 ? 'Ngày mai' : d.format('dddd'),
+      dayName: i === 0 ? 'Hôm nay' : i === 1 ? 'Ngày mai' : d.format('dddd'),
       displayDate: d.format('DD/MM')
     };
   });

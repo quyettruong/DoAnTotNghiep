@@ -96,7 +96,7 @@ const LabOrdersPage = () => {
       resultValue: order.resultValue || '',
       resultText: order.resultText || '',
       isAbnormal: Boolean(order.isAbnormal),
-      notes: order.notes || '',
+      notes: order.status === 'COMPLETED' ? (order.notes || '') : '',
       attachmentUrl: order.attachmentUrl || ''
     });
   };
@@ -308,7 +308,7 @@ const LabOrdersPage = () => {
 
       {/* Result & Diagnostic Image Upload Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 !mt-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-900 text-white flex justify-between items-center">
               <h3 className="text-base font-black">Cập Nhật Kết Quả Xét Nghiệm</h3>
@@ -331,6 +331,11 @@ const LabOrdersPage = () => {
                     <div className="text-blue-700 text-[11px]">
                       <span className="font-semibold">Khoảng tham chiếu:</span> {selectedOrder.normalRange}{' '}
                       {selectedOrder.unit ? `(${selectedOrder.unit})` : ''}
+                    </div>
+                  )}
+                  {selectedOrder.status !== 'COMPLETED' && selectedOrder.notes && (
+                    <div className="text-amber-800 text-[11px] bg-amber-50/90 px-2.5 py-1 rounded-lg border border-amber-200/70 mt-1">
+                      <span className="font-semibold">Ghi chú chỉ định từ bác sĩ:</span> {selectedOrder.notes}
                     </div>
                   )}
                 </div>
@@ -458,7 +463,7 @@ const LabOrdersPage = () => {
 
       {/* Diagnostic Image Lightbox Modal */}
       {previewAttachment && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 !mt-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl">
             <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
               <div>

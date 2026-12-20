@@ -554,7 +554,7 @@ const ExaminationPage = () => {
                   </h3>
                   {history.length > 0 ? history.map(h => (
                     <div key={h.id} className="border-b border-amber-200/50 pb-2 mb-2 last:border-0 last:mb-0 last:pb-0">
-                      <div className="text-slate-500 text-xs">{dayjs(h.startedAt).format('DD/MM/YYYY')} · BS. {h.doctorName}</div>
+                      <div className="text-slate-500 text-xs">{dayjs(h.startedAt).format('DD/MM/YYYY')} · {h.doctorName?.startsWith('BS.') ? h.doctorName : `BS. ${h.doctorName || 'Điều trị'}`}</div>
                       <div className="font-semibold text-slate-800">{h.diagnosis}</div>
                       {h.conclusion && <div className="text-xs text-slate-600 italic">{h.conclusion}</div>}
                     </div>
@@ -581,34 +581,34 @@ const ExaminationPage = () => {
                     )}
                   </div>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Huyết áp (mmHg)</label>
-                    <input type="text" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    <input type="text" className="w-full border border-slate-200 px-2.5 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 120/80"
                       value={examForm.bloodPressure} onChange={e => setExamForm({...examForm, bloodPressure: e.target.value})} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Nhịp tim (bpm)</label>
-                    <input type="number" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    <input type="number" className="w-full border border-slate-200 px-2.5 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 75"
                       value={examForm.heartRate} onChange={e => setExamForm({...examForm, heartRate: e.target.value})} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Nhiệt độ (°C)</label>
-                    <input type="number" step="0.1" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    <input type="number" step="0.1" className="w-full border border-slate-200 px-2.5 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 36.5"
                       value={examForm.temperature} onChange={e => setExamForm({...examForm, temperature: e.target.value})} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Cân nặng (kg)</label>
-                    <input type="number" step="0.1" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    <input type="number" step="0.1" className="w-full border border-slate-200 px-2.5 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 60"
                       value={examForm.weight} onChange={e => setExamForm({...examForm, weight: e.target.value})} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Chiều cao (cm)</label>
-                    <input type="number" className="w-full border border-slate-200 px-3 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    <input type="number" className="w-full border border-slate-200 px-2.5 py-2 rounded-xl text-sm font-medium focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                       placeholder="VD: 168"
                       value={examForm.height} onChange={e => setExamForm({...examForm, height: e.target.value})} />
                   </div>
@@ -751,10 +751,20 @@ const ExaminationPage = () => {
                     </div>
                     {o.status === 'COMPLETED' && (o.resultValue || o.result || o.attachmentUrl) && (
                       <div className="mt-1.5 pt-1.5 border-t border-slate-200/60 space-y-1 text-slate-700">
-                        <div className="flex items-center justify-between">
-                          <span>KQ: <strong className="text-blue-700">{o.resultValue || o.result}</strong> {o.unit || ''}</span>
+                        <div className="flex items-center justify-between gap-2">
+                          {(() => {
+                            const valStr = String(o.resultValue || o.result || '').trim();
+                            const unitStr = (o.unit || '').trim();
+                            const showUnit = unitStr && !valStr.toLowerCase().includes(unitStr.toLowerCase());
+                            return (
+                              <span>
+                                KQ: <strong className={o.isAbnormal ? 'text-rose-700' : 'text-blue-700'}>{valStr}</strong>
+                                {showUnit ? ` ${unitStr}` : ''}
+                              </span>
+                            );
+                          })()}
                           {o.isAbnormal && (
-                            <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                            <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 whitespace-nowrap">
                               ⚠️ Bất thường
                             </span>
                           )}

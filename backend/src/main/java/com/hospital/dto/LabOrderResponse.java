@@ -1,5 +1,6 @@
 package com.hospital.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 import java.time.LocalDateTime;
 
@@ -24,6 +25,7 @@ public class LabOrderResponse {
     private String result;
     private String resultValue;
     private String resultText;
+    @JsonProperty("isAbnormal")
     private Boolean isAbnormal;
     private String notes;
     private String attachmentUrl;

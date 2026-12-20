@@ -66,11 +66,12 @@ public class DoctorController {
     @GetMapping("/{id}/schedules")
     public ResponseEntity<ApiResponse<List<ScheduleResponse>>> getDoctorSchedules(
             @PathVariable Long id,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        LocalDate targetDate = date != null ? date : LocalDate.now();
         Doctor doctor = doctorRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Doctor not found"));
-        List<DoctorSchedule> rawList = scheduleRepository.findByDoctorAndDate(doctor, date);
+        List<DoctorSchedule> rawList = scheduleRepository.findByDoctorAndDate(doctor, targetDate);
 
-        if (rawList.isEmpty() && !date.isBefore(LocalDate.now()) && !date.isAfter(LocalDate.now().plusDays(60))) {
+        if (rawList.isEmpty() && !targetDate.isBefore(LocalDate.now()) && !targetDate.isAfter(LocalDate.now().plusDays(60))) {
             com.hospital.entity.Room room = roomRepository.findAll().stream()
                     .filter(r -> r.getDepartment() != null && doctor.getDepartment() != null && r.getDepartment().getId().equals(doctor.getDepartment().getId()))
                     .findFirst()
@@ -78,7 +79,7 @@ public class DoctorController {
             DoctorSchedule autoSchedule = DoctorSchedule.builder()
                     .doctor(doctor)
                     .room(room)
-                    .date(date)
+                    .date(targetDate)
                     .startTime(java.time.LocalTime.of(7, 0))
                     .endTime(java.time.LocalTime.of(17, 30))
                     .maxSlots(30)
